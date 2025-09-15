@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Almaxi Billing</title>
+    <link rel="stylesheet" href="./styles.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <style>
+      /* Password Modal Styles */
+      .modal {
+        display: none;
+        position: fixed;
+        z-index: 1000;
+        left: 0;
+        top: 0;
+        width: 100%;
+        height: 100%;
+        overflow: auto;
+        background-color: rgba(0,0,0,0.6);
+        justify-content: center;
+        align-items: center;
+      }
+
+      .modal.show {
+        display: flex;
+      }
+
+      .modal-content {
+        background-color: #fefefe;
+        margin: auto; /* Removed to use flexbox centering */
+        padding: 20px;
+        border: 1px solid #888;
+        width: 80%; /* Could be more specific, e.g. 50% */
+        max-width: 400px; /* Max width for larger screens */
+        box-shadow: 0 4px 8px 0 rgba(0,0,0,0.2), 0 6px 20px 0 rgba(0,0,0,0.19);
+        animation-name: animatetop;
+        animation-duration: 0.4s;
+        border-radius: 8px;
+        position: relative; /* Needed for close button positioning */
+        text-align: center;
+      }
+
+      /* The Close Button */
+      .close-button {
+        color: #aaa;
+        position: absolute;
+        top: 10px;
+        right: 15px;
+        font-size: 28px;
+        font-weight: bold;
+      }
+
+      .close-button:hover,
+      .close-button:focus {
+        color: black;
+        text-decoration: none;
+        cursor: pointer;
+      }
+
+      @keyframes animatetop {
+        from {top: -300px; opacity: 0}
+        to {top: 0; opacity: 1}
+      }
+
+      #reportPasswordInput {
+        width: calc(100% - 20px);
+        padding: 10px;
+        margin-top: 15px;
+        border: 1px solid #ccc;
+        border-radius: 4px;
+        box-sizing: border-box; /* Include padding and border in the element's total width and height */
+      }
+
+      #submitReportPassword {
+        padding: 10px 20px;
+        margin-top: 15px;
+        border: none;
+        border-radius: 4px;
+        background-color: #007bff;
+        color: white;
+        cursor: pointer;
+      }
+
+      #submitReportPassword:hover {
+        background-color: #0056b3;
+      }
+
+      .error-message {
+          color: red;
+          margin-top: 10px;
+          font-size: 0.9em;
+      }
+
+      /* Urdu Keyboard Styles */
+      .urdu-keyboard {
+          position: fixed;
+          bottom: 20px;
+          right: 20px;
+          background: white;
+          border: 2px solid #333;
+          border-radius: 10px;
+          box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+          z-index: 1000;
+          max-width: 500px;
+          font-family: 'Noto Nastaliq Urdu', Arial, sans-serif;
+      }
+
+      .keyboard-header {
+          background: #007bff;
+          color: white;
+          padding: 10px 15px;
+          border-radius: 8px 8px 0 0;
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          font-weight: bold;
+      }
+
+      .close-btn {
+          background: none;
+          border: none;
+          color: white;
+          font-size: 20px;
+          cursor: pointer;
+          padding: 0;
+          width: 25px;
+          height: 25px;
+      }
+
+      .keyboard-rows {
+          padding: 15px;
+      }
+
+      .keyboard-row {
+          display: flex;
+          gap: 5px;
+          margin-bottom: 8px;
+          justify-content: center;
+      }
+
+      .key {
+          background: #f8f9fa;
+          border: 1px solid #ddd;
+          border-radius: 5px;
+          padding: 8px 12px;
+          cursor: pointer;
+          font-size: 16px;
+          min-width: 35px;
+          text-align: center;
+          transition: background-color 0.2s;
+      }
+
+      .key:hover {
+          background: #e9ecef;
+      }
+
+      .key:active {
+          background: #007bff;
+          color: white;
+      }
+
+      .space-key {
+          flex: 2;
+      }
+
+      .backspace-key {
+          background: #dc3545;
+          color: white;
+      }
+
+      .backspace-key:hover {
+          background: #c82333;
+      }
+
+      .keyboard-toggle {
+          text-align: center;
+          margin: 20px 0;
+      }
+    </style>
+  </head>
+<body>
+    <div class="app">
+        <header class="header">
+            <h1> Almaxi Shoes - Billing System</h1>
+            <h1>🦶 Almaxi Shoes - Billing System</h1>
+            <nav class="nav">
+                <button class="nav-btn active" data-page="billing">💰 Billing</button>
+                <button class="nav-btn" data-page="salesmen">👤 Salesmen</button>
+                <button class="nav-btn" data-page="reports">📊 Reports</button>
+                <button class="nav-btn" data-page="statements">📋 Statements</button>
+                <button class="nav-btn" data-page="label-print">🏷️ Print Label</button>
+                <button class="nav-btn" data-page="returns">↩️ Return Product</button>
+            </nav>
+        </header>
+
+        <main class="main">
+            <!-- Billing Page -->
+            <div id="billing" class="page active">
+                <div class="page-header">
+                    <h2>💰 Create New Bill</h2>
+                </div>
+                
+                <form id="billingForm" class="billing-form" novalidate>
+                    <div class="form-group">
+                        <label for="salesman">Salesman:</label>
+                        <select id="salesman" required>
+                            <option value="">Select Salesman</option>
+                        </select>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="category">Category:</label>
+                        <select id="category">
+                            <option value="">Select Category</option>
+                            <option value="men">Men</option>
+                            <option value="women">Women</option>
+                            <option value="kids">Kids</option>
+                        </select>
+                    </div>
+
+                    <div id="billingItems">
+                        <!-- Initial item row -->
+                        <div class="item-group" id="item_group_1">
+                            <div class="form-group">
+                                <label for="amount_1">Amount (Rs.):</label>
+                                <input type="number" id="amount_1" min="1">
+                                <label for="quantity_1" style="margin-left: 10px;">Qty:</label>
+                                <input type="number" id="quantity_1" min="1" value="1" style="width: 60px; display: inline-block; margin-right: 10px;">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="form-group total-amount-display">
+                        <label>Total Amount:</label>
+                        <span id="totalBillAmount">Rs. 0</span>
+                    </div>
+                    
+                    <div class="form-actions" style="margin-top: 1rem;">
+                        <button type="submit" class="btn btn-primary">🖨️ Print Bill</button>
+                        <button type="button" id="printLastBillBtn" class="btn btn-info" style="margin-left: 0.5rem;">🖨️ Print Last Bill Copy</button>
+                    </div>
+                </form>
+            </div>
+
+            <!-- Salesmen Management Page -->
+            <div id="salesmen" class="page">
+                <div class="page-header">
+                    <h2>👤 Salesmen Management</h2>
+                </div>
+                
+                <form id="salesmanForm" class="salesman-form">
+                    <div class="form-group">
+                        <label for="salesmanName">Salesman Name:</label>
+                        <input type="text" id="salesmanName" required placeholder="Ahmed Khan">
+                    </div>
+                    
+                    <div class="form-actions">
+                        <button type="submit" class="btn btn-success">➕ Add Salesman</button>
+                    </div>
+                </form>
+                
+                <div class="salesmen-list">
+                    <h3>Current Salesmen</h3>
+                    <div id="salesmenList" class="list"></div>
+                </div>
+            </div>
+
+            <!-- Reports Page -->
+            <div id="reports" class="page">
+                <div class="page-header">
+                    <h2>📊 Daily Reports</h2>
+                </div>
+
+                <div class="date-selector">
+                    <div id="dailySelector" class="date-input-group">
+                        <input type="date" id="reportDate" value="">
+                        <button id="loadReport" class="btn btn-info">📈 Load Report</button>
+                        <button id="printDailyReportBtn" class="btn btn-info" style="margin-left: 0.5rem;">🖨️ Print</button>
+                    </div>
+                </div>
+                
+                <div id="reportContent" class="report-content">
+                    <div class="report-summary">
+                        <div class="summary-card">
+                            <h3>💰 Total Revenue</h3>
+                            <div id="totalRevenue" class="amount">Rs. 0</div>
+                        </div>
+                        <div class="summary-card">
+                            <h3>📦 Total Sales</h3>
+                            <div id="totalSales" class="count">0</div>
+                        </div>
+                    </div>
+                    
+                    <div class="report-breakdown">
+                        <h3>🧮 Salesman Breakdown</h3>
+                        <div id="salesmanBreakdown" class="breakdown"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Statements Page -->
+            <div id="statements" class="page">
+                <div class="page-header">
+                    <h2>📋 Statements</h2>
+                </div>
+
+                <div class="date-range-selector">
+                    <div class="date-input-group">
+                        <label for="fromDate">From:</label>
+                        <input type="date" id="fromDate" value="">
+                        <label for="toDate">To:</label>
+                        <input type="date" id="toDate" value="">
+                        <button id="loadStatementReport" class="btn btn-info">📈 Load Statement</button>
+                        <button id="printStatementBtn" class="btn btn-info" style="margin-left: 0.5rem;">🖨️ Print</button>
+                    </div>
+                </div>
+                
+                <div id="statementContent" class="report-content">
+                    <div class="report-summary">
+                        <div class="summary-card">
+                            <h3>💰 Total Revenue</h3>
+                            <div id="statementTotalRevenue" class="amount">
+                                <span class="amount-hidden" data-amount="0">*****</span>
+                                <span class="price-toggle-icon">👁️</span>
+                            </div>
+                        </div>
+                        <div class="summary-card">
+                            <h3>📦 Total Sales</h3>
+                            <div id="statementTotalSales" class="count">0</div>
+                        </div>
+                        <div class="summary-card">
+                            <h3>📅 Date Range</h3>
+                            <div id="statementDateRange" class="period">-</div>
+                        </div>
+                    </div>
+                    
+                    <div class="report-breakdown">
+                        <h3>🧮 Salesman Breakdown</h3>
+                        <div id="statementSalesmanBreakdown" class="breakdown"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Label Printing Page -->
+            <div id="label-print" class="page">
+                <div class="page-header">
+                    <h2>🏷️ Print Shoe Label</h2>
+                </div>
+                <form id="labelForm" class="billing-form">
+                    <div class="form-group">
+                        <label for="labelShoeName">Shoe Name:</label>
+                        <input type="text" id="labelShoeName" required placeholder="e.g., pumipi ladies">
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="labelPrice">Price (Rs.):</label>
+                        <input type="number" id="labelPrice" required min="1">
+                    </div>
+                    <div class="form-actions">
+                        <button type="submit" class="btn btn-primary">🖨️ Print Label</button>
+                    </div>
+                </form>
+                <div id="labelPreview" style="margin-top:2rem; text-align:center;">
+                    <h3>Label Preview:</h3>
+                    <div id="labelPreviewBox" style="display:inline-block; border:2px solid #333; padding:1.5rem; min-width:250px; background-color:#f9f9f9; border-radius:8px; box-shadow:0 2px 4px rgba(0,0,0,0.1);">
+                        <div id="previewHeader" style="font-size:1.2rem; font-weight:bold; color:#000; margin-bottom:0.5rem; text-transform:uppercase; letter-spacing:1px;">ALMAXI SHOES</div>
+                        <div id="previewShoeName" style="font-size:1.8rem; margin:1rem 0; color:#333; font-weight:bold;">pumipi ladies</div>
+                        <div id="previewPrice" style="font-size:2rem; font-weight:bold; color:#000; margin-top:1rem;">Rs: 1699</div>
+                    </div>
+                </div>
+
+                <!-- Floating Urdu Keyboard -->
+                <div id="urduKeyboard" class="urdu-keyboard" style="display: none;">
+                    <div class="keyboard-header">
+                        <span>Urdu Keyboard</span>
+                        <button id="closeKeyboard" class="close-btn">×</button>
+                    </div>
+                    <div class="keyboard-rows">
+                        <div class="keyboard-row">
+                            <button class="key">ض</button>
+                            <button class="key">ص</button>
+                            <button class="key">ث</button>
+                            <button class="key">ق</button>
+                            <button class="key">ف</button>
+                            <button class="key">غ</button>
+                            <button class="key">ع</button>
+                            <button class="key">ہ</button>
+                            <button class="key">خ</button>
+                            <button class="key">ح</button>
+                            <button class="key">ج</button>
+                        </div>
+                        <div class="keyboard-row">
+                            <button class="key">ش</button>
+                            <button class="key">س</button>
+                            <button class="key">ی</button>
+                            <button class="key">ب</button>
+                            <button class="key">ل</button>
+                            <button class="key">ا</button>
+                            <button class="key">ت</button>
+                            <button class="key">ن</button>
+                            <button class="key">م</button>
+                            <button class="key">ک</button>
+                            <button class="key">گ</button>
+                        </div>
+                        <div class="keyboard-row">
+                            <button class="key">ظ</button>
+                            <button class="key">ط</button>
+                            <button class="key">ذ</button>
+                            <button class="key">د</button>
+                            <button class="key">ز</button>
+                            <button class="key">ر</button>
+                            <button class="key">و</button>
+                            <button class="key">پ</button>
+                            <button class="key">چ</button>
+                            <button class="key">ژ</button>
+                        </div>
+                        <div class="keyboard-row">
+                            <button class="key space-key">Space</button>
+                            <button class="key backspace-key">⌫</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Keyboard Toggle Button -->
+                <div class="keyboard-toggle">
+                    <button id="toggleUrduKeyboard" class="btn btn-secondary">🔤 Urdu Keyboard</button>
+                </div>
+
+                <div class="label-history">
+                    <h3>Previous Labels</h3>
+                    <div class="search-container" style="margin-bottom: 1rem;">
+                        <input type="text" id="labelSearchInput" placeholder="Search labels by name or price..." style="width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 4px; font-size: 14px;">
+                    </div>
+                    <div id="labelHistoryList" class="history-list"></div>
+                </div>
+            </div>
+
+            <!-- Return Product Page -->
+            <div id="returns" class="page">
+                <div class="page-header">
+                    <h2>↩️ Return Product</h2>
+                </div>
+                <form id="returnForm" class="return-form">
+                    <div class="form-group">
+                        <label for="returnSalesman">Salesman:</label>
+                        <select id="returnSalesman" required>
+                            <option value="">Select Salesman</option>
+                            <option value="Ahmed Khan">Ahmed Khan</option>
+                            <option value="John Doe">John Doe</option>
+                        </select>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="returnAmount">Return Amount (Rs.):</label>
+                        <input type="number" id="returnAmount" required min="1">
+                    </div>
+                    
+                    <div class="form-actions">
+                        <button type="submit" class="btn btn-danger">↩️ Process Return</button>
+                    </div>
+                </form>
+            </div>
+        </main>
+    </div>
+
+
+    <script src="./app.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.5/dist/JsBarcode.all.min.js"></script>
+</body>
+</html>

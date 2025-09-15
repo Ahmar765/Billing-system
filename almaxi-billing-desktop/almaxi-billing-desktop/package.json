@@ -1,0 +1,55 @@
+{
+  "name": "almaxi-billing-desktop",
+  "version": "1.0.2",
+  "description": "Almaxi Shoes Billing System",
+  "author": "Almaxi Shoes",
+  "main": "src/main.js",
+  "scripts": {
+    "start": "electron .",
+    "dev": "electron . --dev",
+    "build": "electron-builder",
+    "build:win": "electron-builder --windows"
+  },
+  "build": {
+    "appId": "com.almaxi.billing",
+    "productName": "Almaxi Billing System",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "src/**/*",
+      "node_modules/**/*",
+      "package.json",
+      "assets/**/*"
+    ],
+    "extraResources": [
+      {
+        "from": "data",
+        "to": "data",
+        "filter": ["**/*"]
+      }
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "assets/icon.ico",
+      "requestedExecutionLevel": "requireAdministrator"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Almaxi Billing",
+      "deleteAppDataOnUninstall": false
+    }
+  },
+  "devDependencies": {
+    "electron": "^25.9.8",
+    "electron-builder": "^23.6.0"
+  },
+  "dependencies": {
+    "escpos": "^2.4.15",
+    "pdfkit": "^0.13.0",
+    "bwip-js": "^2.1.2"
+  }
+} 
