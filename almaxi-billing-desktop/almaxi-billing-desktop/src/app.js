@@ -3,6 +3,12 @@ class AlmaxiBillingApp {
     this.currentPage = "billing"
     this.salesmen = []
     this.itemCount = 1 // Initialize item count for billing
+    this.activeBillingInput = null
+    this.numberPadLastValue = null
+    this.isNumberPadInput = false
+    this.statementsUnlocked = false
+    this.statementAccessToken = null
+    this.statementUnlockPending = false
     this.init()
   }
 
@@ -11,39 +17,191 @@ class AlmaxiBillingApp {
     this.setupForms()
     await this.loadSalesmen()
     this.setDefaultDate()
+    this.setDefaultReturnDate()
     this.updateTotalAmount(); // Initialize total amount display
   }
 
   setupNavigation() {
     const navButtons = document.querySelectorAll(".nav-btn")
-    const pages = document.querySelectorAll(".page")
 
     navButtons.forEach((btn) => {
       btn.addEventListener("click", () => {
         const targetPage = btn.dataset.page
-
-        // Update nav buttons
-        navButtons.forEach((b) => b.classList.remove("active"))
-        btn.classList.add("active")
-
-        // Update pages
-        pages.forEach((p) => p.classList.remove("active"))
-        document.getElementById(targetPage).classList.add("active")
-
-        this.currentPage = targetPage
-
-        if (targetPage === "reports") {
-          this.loadDailyReport()
-        } else if (targetPage === "label-print") {
-          this.loadLabelHistory()
-        } else if (targetPage === "statements") {
-          this.setDefaultStatementDates()
+        if (targetPage === "statements" && !this.statementsUnlocked) {
+          this.openStatementPasswordDialog()
+          return
         }
+        this.navigateToPage(targetPage)
       })
     })
   }
 
+  getReportSalesmanOrder() {
+    try {
+      const order = JSON.parse(window.localStorage.getItem("almaxi-report-salesman-order") || "[]")
+      return Array.isArray(order) ? order.filter(name => typeof name === "string") : []
+    } catch (error) {
+      return []
+    }
+  }
+
+  saveReportSalesmanOrder(container) {
+    const order = [...container.querySelectorAll(".report-salesman-card")]
+      .map(card => decodeURIComponent(card.dataset.salesman))
+    try {
+      window.localStorage.setItem("almaxi-report-salesman-order", JSON.stringify(order))
+    } catch (error) {
+      // Reordering remains in place for the current report if storage is unavailable.
+    }
+  }
+
+  setupReportSalesmanReordering(container) {
+    const status = document.getElementById("salesmanOrderStatus")
+    let draggedCard = null
+
+    const announceOrder = (card) => {
+      const position = [...container.querySelectorAll(".report-salesman-card")].indexOf(card) + 1
+      if (status) status.textContent = `${card.querySelector("h4")?.textContent || "Salesman"} moved to position ${position}.`
+    }
+
+    container.querySelectorAll(".report-salesman-card").forEach(card => {
+      const handle = card.querySelector(".salesman-drag-handle")
+      handle.addEventListener("dragstart", event => {
+        draggedCard = card
+        card.classList.add("is-dragging")
+        event.dataTransfer.effectAllowed = "move"
+        event.dataTransfer.setData("text/plain", card.dataset.salesman)
+      })
+      handle.addEventListener("dragend", () => {
+        if (draggedCard) draggedCard.classList.remove("is-dragging")
+        draggedCard = null
+        this.saveReportSalesmanOrder(container)
+      })
+    })
+
+    container.addEventListener("dragover", event => {
+      if (!draggedCard) return
+      const targetCard = event.target.closest(".report-salesman-card")
+      if (!targetCard || targetCard === draggedCard) return
+      event.preventDefault()
+      const bounds = targetCard.getBoundingClientRect()
+      const insertAfter = event.clientY > bounds.top + bounds.height / 2
+      container.insertBefore(draggedCard, insertAfter ? targetCard.nextSibling : targetCard)
+    })
+
+    container.addEventListener("drop", event => {
+      if (!draggedCard) return
+      event.preventDefault()
+      this.saveReportSalesmanOrder(container)
+      announceOrder(draggedCard)
+    })
+  }
+
+  navigateToPage(targetPage) {
+    if (targetPage === "statements" && !this.statementsUnlocked) {
+      this.openStatementPasswordDialog()
+      return
+    }
+    if (this.currentPage === "statements" && targetPage !== "statements") {
+      this.lockStatements()
+    }
+
+    document.querySelectorAll(".nav-btn").forEach(btn => {
+      btn.classList.toggle("active", btn.dataset.page === targetPage)
+    })
+    document.querySelectorAll(".page").forEach(page => {
+      page.classList.toggle("active", page.id === targetPage)
+    })
+    this.currentPage = targetPage
+
+    if (targetPage === "reports") {
+      this.loadDailyReport()
+    } else if (targetPage === "statements") {
+      this.setDefaultStatementDates()
+    } else if (targetPage === "returns") {
+      this.setDefaultReturnDate()
+      this.loadReturnReport()
+    }
+  }
+
+  openStatementPasswordDialog() {
+    const dialog = document.getElementById("statementPasswordDialog")
+    if (dialog.open) return
+    document.getElementById("statementPasswordInput").value = ""
+    document.getElementById("statementPasswordError").textContent = ""
+    dialog.showModal()
+    document.getElementById("statementPasswordInput").focus()
+  }
+
+  closeStatementPasswordDialog() {
+    document.getElementById("statementPasswordDialog").close()
+    document.getElementById("statementPasswordInput").value = ""
+    document.getElementById("statementPasswordError").textContent = ""
+    document.querySelector('.nav-btn[data-page="statements"]').focus()
+  }
+
+  async unlockStatementPage() {
+    if (this.statementUnlockPending) return
+    const input = document.getElementById("statementPasswordInput")
+    const error = document.getElementById("statementPasswordError")
+    const button = document.getElementById("unlockStatementsBtn")
+    this.statementUnlockPending = true
+    button.disabled = true
+    button.textContent = "Unlocking..."
+    error.textContent = ""
+
+    try {
+      const unlocked = await window.electronAPI.unlockStatements(input.value)
+      if (!unlocked) {
+        error.textContent = "Incorrect password. Please try again."
+        input.value = ""
+        input.focus()
+        return
+      }
+      this.statementsUnlocked = true
+      this.statementAccessToken = Symbol()
+      this.closeStatementPasswordDialog()
+      this.navigateToPage("statements")
+      document.getElementById("fromDate").focus()
+    } catch (failure) {
+      console.error("Error unlocking statements:", failure)
+      error.textContent = "Could not unlock Statements. Please try again."
+    } finally {
+      this.statementUnlockPending = false
+      button.disabled = false
+      button.textContent = "Unlock"
+    }
+  }
+
+  lockStatements() {
+    this.statementsUnlocked = false
+    this.statementAccessToken = null
+    document.getElementById("statementSalesmanBreakdown").replaceChildren()
+    document.getElementById("statementTotalRevenue").textContent = "Rs. 0"
+    document.getElementById("statementTotalSales").textContent = "0"
+    document.getElementById("statementDateRange").textContent = "-"
+    window.electronAPI.lockStatements().catch(error => console.error("Error locking statements:", error))
+  }
+
+  requireStatementAccess() {
+    if (this.statementsUnlocked && this.currentPage === "statements") return true
+    this.openStatementPasswordDialog()
+    return false
+  }
+
   setupForms() {
+    document.getElementById("statementPasswordForm").addEventListener("submit", event => {
+      event.preventDefault()
+      this.unlockStatementPage()
+    })
+    document.getElementById("cancelStatementPassword").addEventListener("click", () => {
+      if (!this.statementUnlockPending) this.closeStatementPasswordDialog()
+    })
+    document.getElementById("statementPasswordDialog").addEventListener("cancel", event => {
+      event.preventDefault()
+      if (!this.statementUnlockPending) this.closeStatementPasswordDialog()
+    })
+
     // Billing form
     const billingForm = document.getElementById("billingForm")
     billingForm.addEventListener("submit", (e) => {
@@ -65,6 +223,13 @@ class AlmaxiBillingApp {
     // Amount input enter key logic (event delegation) and total amount calculation
     const billingItemsContainer = document.getElementById("billingItems");
     if (billingItemsContainer) {
+      billingItemsContainer.addEventListener("focusin", event => {
+        if (event.target.matches('input[type="number"]')) {
+          if (this.activeBillingInput !== event.target) this.numberPadLastValue = null
+          this.activeBillingInput = event.target
+        }
+      })
+
       billingItemsContainer.addEventListener("keydown", (e) => {
         if (e.target.id.startsWith("amount_") && e.key === "Enter") {
           e.preventDefault(); // Prevent form submission
@@ -75,10 +240,34 @@ class AlmaxiBillingApp {
       billingItemsContainer.addEventListener("input", (e) => {
         if (e.target.id.startsWith("amount_") || e.target.id.startsWith("quantity_")) {
           this.calculateItemTotal(e.target);
-          this.updateTotalAmount();
         }
       });
     }
+
+    const numberPad = document.getElementById("billingNumberPad")
+    numberPad?.addEventListener("click", event => {
+      const key = event.target.closest("[data-digit]")
+      if (!key) return
+
+      let input = this.activeBillingInput
+      if (!input?.isConnected || !billingItemsContainer.contains(input)) {
+        input = document.getElementById("amount_1")
+      }
+      if (!input) return
+
+      const digit = key.dataset.digit
+      const isFirstDigit = this.numberPadLastValue === null
+      if (isFirstDigit && input.id.startsWith("quantity_") && input.value === "1") {
+        input.value = digit
+      } else {
+        input.value = input.value === "0" ? digit : `${input.value}${digit}`
+      }
+      this.numberPadLastValue = input.value
+      this.isNumberPadInput = true
+      input.dispatchEvent(new Event("input", { bubbles: true }))
+      this.isNumberPadInput = false
+      input.focus()
+    })
     
 
     // Salesman form
@@ -131,135 +320,6 @@ class AlmaxiBillingApp {
         });
     }
 
-    // Label printing form
-    const labelForm = document.getElementById("labelForm");
-    if (labelForm) {
-        labelForm.addEventListener("submit", async (e) => {
-            e.preventDefault();
-            const shoeName = document.getElementById("labelShoeName").value.trim();
-            const price = document.getElementById("labelPrice").value.trim();
-
-            if (!shoeName || !price) {
-                this.showMessage("Please fill in all fields", "error");
-                return;
-            }
-
-            console.log("App.js - Sending print-label data:", { shoeName, price });
-
-            // Call main process to generate and print the label
-            await window.electronAPI.printLabel({ shoeName, price });
-            this.showMessage("Label sent to printer!", "success");
-            
-            // Reload label history to show the new label
-            this.loadLabelHistory();
-        });
-    }
-
-    // Label preview live update
-    function updateLabelPreview() {
-        const labelShoeNameEl = document.getElementById("labelShoeName");
-        const labelPriceEl = document.getElementById("labelPrice");
-        const previewShoeNameEl = document.getElementById("previewShoeName");
-        const previewPriceEl = document.getElementById("previewPrice");
-
-        const shoeName = labelShoeNameEl ? labelShoeNameEl.value : "pumipi ladies";
-        const price = labelPriceEl ? labelPriceEl.value : "1699";
-
-        if (previewShoeNameEl) {
-            previewShoeNameEl.textContent = shoeName;
-        }
-        if (previewPriceEl) {
-            previewPriceEl.textContent = `Rs: ${price}`;
-        }
-    }
-
-    ["labelShoeName", "labelPrice"].forEach(id => {
-        const el = document.getElementById(id);
-        if (el) el.addEventListener("input", updateLabelPreview);
-    });
-
-    // Update preview on page load
-    updateLabelPreview();
-
-    // Urdu Keyboard functionality
-    const urduKeyboard = document.getElementById('urduKeyboard');
-    const toggleKeyboardBtn = document.getElementById('toggleUrduKeyboard');
-    const closeKeyboardBtn = document.getElementById('closeKeyboard');
-    const labelShoeNameInput = document.getElementById('labelShoeName');
-    let activeInput = null;
-
-    // Toggle keyboard visibility
-    toggleKeyboardBtn.addEventListener('click', () => {
-        if (urduKeyboard.style.display === 'none' || urduKeyboard.style.display === '') {
-            urduKeyboard.style.display = 'block';
-            activeInput = labelShoeNameInput;
-            labelShoeNameInput.focus();
-        } else {
-            urduKeyboard.style.display = 'none';
-        }
-    });
-
-    // Close keyboard
-    closeKeyboardBtn.addEventListener('click', () => {
-        urduKeyboard.style.display = 'none';
-    });
-
-    // Handle key clicks
-    document.querySelectorAll('.key').forEach(key => {
-        key.addEventListener('click', () => {
-            if (!activeInput) return;
-
-            const keyText = key.textContent;
-            
-            if (key.classList.contains('space-key')) {
-                // Add space
-                const cursorPos = activeInput.selectionStart;
-                const textBefore = activeInput.value.substring(0, cursorPos);
-                const textAfter = activeInput.value.substring(activeInput.selectionEnd);
-                activeInput.value = textBefore + ' ' + textAfter;
-                activeInput.setSelectionRange(cursorPos + 1, cursorPos + 1);
-            } else if (key.classList.contains('backspace-key')) {
-                // Handle backspace
-                const cursorPos = activeInput.selectionStart;
-                if (cursorPos > 0) {
-                    const textBefore = activeInput.value.substring(0, cursorPos - 1);
-                    const textAfter = activeInput.value.substring(activeInput.selectionEnd);
-                    activeInput.value = textBefore + textAfter;
-                    activeInput.setSelectionRange(cursorPos - 1, cursorPos - 1);
-                }
-            } else {
-                // Add Urdu character
-                const cursorPos = activeInput.selectionStart;
-                const textBefore = activeInput.value.substring(0, cursorPos);
-                const textAfter = activeInput.value.substring(activeInput.selectionEnd);
-                activeInput.value = textBefore + keyText + textAfter;
-                activeInput.setSelectionRange(cursorPos + 1, cursorPos + 1);
-            }
-            
-            // Update preview
-            updateLabelPreview();
-            activeInput.focus();
-        });
-    });
-
-    // Set active input when clicking on shoe name field
-    labelShoeNameInput.addEventListener('focus', () => {
-        activeInput = labelShoeNameInput;
-    });
-
-    // Label search functionality
-    const labelSearchInput = document.getElementById('labelSearchInput');
-    if (labelSearchInput) {
-        labelSearchInput.addEventListener('input', (e) => {
-            this.filterLabelHistory(e.target.value);
-        });
-        
-        // Set active input when clicking on search field for Urdu keyboard
-        labelSearchInput.addEventListener('focus', () => {
-            activeInput = labelSearchInput;
-        });
-    }
-
     // Return form
     const returnForm = document.getElementById("returnForm")
     if (returnForm) {
@@ -268,6 +328,10 @@ class AlmaxiBillingApp {
             this.handleReturn();
         });
     }
+
+    const loadReturnReportBtn = document.getElementById("loadReturnReport")
+    loadReturnReportBtn.addEventListener("click", () => this.loadReturnReport())
+    document.getElementById("returnReportDate").addEventListener("change", () => this.loadReturnReport())
 
     // Print Last Bill Copy button
     const printLastBillBtn = document.getElementById("printLastBillBtn")
@@ -379,7 +443,6 @@ class AlmaxiBillingApp {
 
   async handleBilling() {
     const salesman = document.getElementById("salesman").value
-    const category = document.getElementById("category").value
 
     if (!salesman) {
       this.showMessage("Please select a salesman", "error")
@@ -389,16 +452,24 @@ class AlmaxiBillingApp {
     const items = []
     let totalAmount = 0
     for (let i = 1; i <= this.itemCount; i++) {
+      const itemInput = document.getElementById(`item_${i}`)
       const quantityInput = document.getElementById(`quantity_${i}`)
       const amountInput = document.getElementById(`amount_${i}`)
       
-      const quantity = quantityInput ? Number.parseInt(quantityInput.value) : 1
-      const amount = amountInput ? Number.parseInt(amountInput.value) : 0
+      const product = itemInput ? itemInput.value.trim() : ""
+      const quantity = quantityInput ? Number(quantityInput.value) : 1
+      const amount = amountInput ? Number(amountInput.value) : 0
       
       // Only add item if amount is a valid number and greater than zero
-      if (!isNaN(amount) && amount > 0) {
+      if (Number.isFinite(amount) && amount > 0) {
+        if (!Number.isSafeInteger(quantity) || quantity < 1) {
+          this.showMessage("Please enter a whole number of pairs (at least 1) for each item", "error")
+          if (quantityInput) quantityInput.focus()
+          return
+        }
         const itemTotal = quantity * amount
         items.push({ 
+          product,
           quantity: quantity,
           amount: amount,
           total: itemTotal
@@ -416,7 +487,6 @@ class AlmaxiBillingApp {
     try {
       const bill = await window.electronAPI.saveBill({
         salesman,
-        category,
         items,
         totalAmount,
       })
@@ -426,18 +496,26 @@ class AlmaxiBillingApp {
 
       // Clear form and reset items
       document.getElementById("salesman").value = ""
-      document.getElementById("category").value = ""
       document.getElementById("billingItems").innerHTML = `
         <div class="item-group" id="item_group_1">
-            <div class="form-group">
-                <label for="amount_1">Amount (Rs.):</label>
-                <input type="number" id="amount_1" min="1">
-                <label for="quantity_1" style="margin-left: 10px;">Qty:</label>
-                <input type="number" id="quantity_1" min="1" value="1" style="width: 60px; display: inline-block; margin-right: 10px;">
+            <div class="billing-item-fields">
+                <div class="form-group billing-price-field">
+                    <label for="amount_1">Price (Rs.):</label>
+                    <input type="number" id="amount_1" min="1">
+                </div>
+                <div class="form-group billing-pairs-field">
+                    <label for="quantity_1">Pairs:</label>
+                    <input type="number" id="quantity_1" min="1" step="1" value="1">
+                </div>
+                <div class="form-group billing-item-field">
+                    <label for="item_1">Item:</label>
+                    <input type="text" id="item_1" placeholder="e.g. Men’s sneakers">
+                </div>
             </div>
         </div>
       `
       this.itemCount = 1
+      this.activeBillingInput = document.getElementById("amount_1")
 
       // Focus on the first amount input after successful billing
       document.getElementById('amount_1').focus();
@@ -481,10 +559,129 @@ class AlmaxiBillingApp {
         `Return of Rs. ${Number.parseInt(amount).toLocaleString()} processed successfully for ${salesman}!`,
         "success",
       )
+      await this.loadReturnReport()
     } catch (error) {
       console.error("Error processing return:", error)
       this.showMessage("Error processing return", "error")
     }
+  }
+
+  setDefaultReturnDate() {
+    const input = document.getElementById("returnReportDate")
+    if (input.value) return
+
+    const today = new Date()
+    const month = String(today.getMonth() + 1).padStart(2, "0")
+    const day = String(today.getDate()).padStart(2, "0")
+    input.value = `${today.getFullYear()}-${month}-${day}`
+  }
+
+  async loadReturnReport() {
+    const date = document.getElementById("returnReportDate").value
+    const breakdown = document.getElementById("returnSalesmanBreakdown")
+    const status = document.getElementById("returnReportStatus")
+    const request = Symbol()
+    this.returnReportRequest = request
+
+    breakdown.replaceChildren()
+    document.getElementById("returnTotalAmount").textContent = "Rs. 0"
+    if (!date) {
+      breakdown.setAttribute("aria-busy", "false")
+      status.textContent = "Please select a date to view returns."
+      return
+    }
+
+    breakdown.setAttribute("aria-busy", "true")
+    status.textContent = "Loading returns..."
+
+    try {
+      const sales = await window.electronAPI.getDailySales(date)
+      if (this.returnReportRequest !== request) return
+      this.displayReturnReport(sales, date)
+    } catch (error) {
+      if (this.returnReportRequest !== request) return
+      console.error("Error loading returns:", error)
+      breakdown.setAttribute("aria-busy", "false")
+      status.textContent = "Could not load returns. Click Show Returns to try again."
+    }
+  }
+
+  displayReturnReport(sales, date) {
+    const returns = sales.filter(sale => sale.type === "return")
+    const groupedReturns = new Map()
+    let totalAmount = 0
+
+    returns.forEach(returnBill => {
+      const amount = Math.abs(Number(returnBill.totalAmount))
+      if (!groupedReturns.has(returnBill.salesman)) {
+        groupedReturns.set(returnBill.salesman, { returns: [], total: 0 })
+      }
+      const group = groupedReturns.get(returnBill.salesman)
+      group.returns.push(returnBill)
+      group.total += amount
+      totalAmount += amount
+    })
+
+    const breakdown = document.getElementById("returnSalesmanBreakdown")
+    breakdown.replaceChildren()
+    breakdown.setAttribute("aria-busy", "false")
+    document.getElementById("returnTotalAmount").textContent = `Rs. ${totalAmount.toLocaleString()}`
+    document.getElementById("returnReportStatus").textContent =
+      `${returns.length} return${returns.length === 1 ? "" : "s"} for ${new Date(date + "T00:00:00").toLocaleDateString()}`
+
+    const createTextElement = (tag, className, text) => {
+      const element = document.createElement(tag)
+      element.className = className
+      element.textContent = text
+      return element
+    }
+
+    if (returns.length === 0) {
+      breakdown.appendChild(createTextElement("p", "loading", "No returns for the selected date."))
+      return
+    }
+
+    groupedReturns.forEach((group, salesman) => {
+      const section = document.createElement("details")
+      section.className = "salesman-section return-salesman-section"
+      const header = document.createElement("summary")
+      header.className = "salesman-header"
+      const summary = document.createElement("div")
+      summary.className = "salesman-summary"
+      summary.appendChild(createTextElement("h4", "", salesman))
+      summary.appendChild(createTextElement("div", "salesman-stats",
+        `${group.returns.length} return${group.returns.length === 1 ? "" : "s"}`))
+
+      const total = document.createElement("div")
+      total.className = "return-salesman-total"
+      total.appendChild(createTextElement("span", "", "Total Returns"))
+      total.appendChild(createTextElement("strong", "", `Rs. ${group.total.toLocaleString()}`))
+      const icon = createTextElement("span", "expand-icon", "▼")
+      icon.setAttribute("aria-hidden", "true")
+      header.appendChild(summary)
+      header.appendChild(total)
+      header.appendChild(icon)
+      section.appendChild(header)
+
+      const details = document.createElement("div")
+      details.className = "salesman-details"
+      group.returns.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp)).forEach(returnBill => {
+        const row = document.createElement("div")
+        row.className = "salesman-sale-item return-bill"
+        const info = document.createElement("div")
+        info.className = "sale-info"
+        info.appendChild(createTextElement("strong", "", `Return ID: ${returnBill.id}`))
+        const timestamp = new Date(returnBill.timestamp)
+        info.appendChild(createTextElement("span", "sale-time",
+          `${timestamp.toLocaleDateString()} ${timestamp.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false })}`))
+        row.appendChild(info)
+        row.appendChild(createTextElement("div", "sale-total-amount",
+          `Return: Rs. ${Math.abs(Number(returnBill.totalAmount)).toLocaleString()}`))
+        details.appendChild(row)
+      })
+      section.appendChild(details)
+      breakdown.appendChild(section)
+    })
   }
 
   setDefaultDate() {
@@ -510,10 +707,11 @@ class AlmaxiBillingApp {
 
 
   displayReport(sales, period) {
-    // Calculate net total revenue (sales minus returns)
-    const totalRevenue = sales.reduce((sum, sale) => sum + sale.totalAmount, 0)
-    // Calculate total number of items sold (excluding returns)
-    const totalItemsSold = sales.filter(sale => sale.type !== 'return').reduce((sum, sale) => sum + sale.items.length, 0);
+    const actualSales = sales.filter(sale => sale.type !== "return")
+
+    // Calculate revenue and item count for sales only
+    const totalRevenue = sales.reduce((sum, sale) => sum + Number(sale.totalAmount || 0), 0)
+    const totalItemsSold = actualSales.reduce((sum, sale) => sum + sale.items.length, 0);
 
     // Update summary
     document.getElementById("totalRevenue").innerHTML = `
@@ -522,7 +720,7 @@ class AlmaxiBillingApp {
     `
     document.getElementById("totalSales").textContent = totalItemsSold
 
-    // Group all sales by salesman and calculate net amounts
+    // Group sales by salesman and calculate their amounts
     const salesBySalesman = {}
     sales.forEach(sale => {
       if (!salesBySalesman[sale.salesman]) {
@@ -533,16 +731,19 @@ class AlmaxiBillingApp {
         }
       }
       salesBySalesman[sale.salesman].sales.push(sale)
-      salesBySalesman[sale.salesman].netAmount += sale.totalAmount
-      if (sale.type !== 'return') {
+      salesBySalesman[sale.salesman].netAmount += Number(sale.totalAmount || 0)
+      if (sale.type !== "return") {
         salesBySalesman[sale.salesman].billCount++
       }
     })
 
     // Create expandable sections for each salesman
+    const savedOrder = this.getReportSalesmanOrder()
+    const savedPosition = new Map(savedOrder.map((name, index) => [name, index]))
     const breakdownHtml = Object.entries(salesBySalesman)
+      .sort(([nameA], [nameB]) => (savedPosition.get(nameA) ?? Number.MAX_SAFE_INTEGER) - (savedPosition.get(nameB) ?? Number.MAX_SAFE_INTEGER))
       .map(([salesman, salesmanData]) => {
-        // Create detailed sales list for this salesman (including returns)
+        // Create the sales-only bill list for this salesman
         const salesDetails = salesmanData.sales
           .map(sale => {
             const time = new Date(sale.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })
@@ -551,7 +752,7 @@ class AlmaxiBillingApp {
             const itemDetails = sale.items.map(item => `
               <div class="sale-item-detail">
                 <span>${item.product || (sale.type === 'return' ? 'Return' : 'General Sale')}</span>
-                <span>Rs. ${item.amount.toLocaleString()}</span>
+                <span>Rs. ${Math.abs(Number(item.amount)).toLocaleString()}</span>
               </div>
             `).join('')
 
@@ -560,22 +761,23 @@ class AlmaxiBillingApp {
             return `
               <div class="salesman-sale-item ${billClass}">
                 <div class="sale-info">
-                  <strong>Bill ID: ${sale.id}</strong>
+                  <strong>${sale.type === 'return' ? 'Return ID' : 'Bill ID'}: ${sale.id}</strong>
                   <span class="sale-time">📅 ${date} 🕒 ${time}</span>
                 </div>
                 <div class="sale-items-container">
                   ${itemDetails}
                 </div>
                 <div class="sale-total-amount">
-                    Total: Rs. ${sale.totalAmount.toLocaleString()}
+                    ${sale.type === 'return' ? 'Return' : 'Total'}: Rs. ${Math.abs(Number(sale.totalAmount)).toLocaleString()}
                 </div>
+                ${sale.type === 'return' ? '' : `<div class="sale-actions"><button type="button" class="btn btn-info print-sale-bill-btn" data-bill-index="${sales.indexOf(sale)}">Print Bill</button></div>`}
             </div>
             `
           })
           .join('')
 
         return `
-          <div class="salesman-section">
+          <div class="salesman-section report-salesman-card" data-salesman="${encodeURIComponent(salesman)}">
             <div class="salesman-header" onclick="this.parentElement.classList.toggle('expanded')">
               <div class="salesman-summary">
                 <h4>${salesman}</h4>
@@ -585,7 +787,10 @@ class AlmaxiBillingApp {
                   <span class="price-toggle-icon">👁️</span>
                 </div>
               </div>
-              <div class="expand-icon">▼</div>
+              <div class="salesman-card-actions">
+                <button type="button" class="salesman-drag-handle" draggable="true" aria-label="Drag ${salesman} to reorder" title="Drag to reorder">⠿</button>
+                <span class="expand-icon" aria-hidden="true">▼</span>
+              </div>
             </div>
             <div class="salesman-details">
               ${salesDetails}
@@ -595,8 +800,18 @@ class AlmaxiBillingApp {
       })
       .join('')
 
-    document.getElementById("salesmanBreakdown").innerHTML = 
+    const breakdownContainer = document.getElementById("salesmanBreakdown")
+    breakdownContainer.innerHTML = 
       breakdownHtml || '<p class="loading">No sales data for this period.</p>'
+    this.setupReportSalesmanReordering(breakdownContainer)
+
+    breakdownContainer.querySelectorAll('.print-sale-bill-btn').forEach(button => {
+      const bill = sales[Number(button.dataset.billIndex)]
+      button.addEventListener('click', (event) => {
+        event.stopPropagation()
+        this.printReportBill(bill, button)
+      })
+    })
 
       // Add event listeners for the toggle icons (this needs to be after innerHTML update)
     document.querySelectorAll('.price-toggle-icon').forEach(icon => {
@@ -611,6 +826,24 @@ class AlmaxiBillingApp {
             }
         });
     });
+  }
+
+  async printReportBill(bill, button) {
+    if (button.disabled) return
+
+    button.disabled = true
+    button.textContent = "Printing..."
+
+    try {
+      await window.electronAPI.printReceipt(bill)
+      this.showMessage(`Bill ${bill.id} sent to printer!`, "success")
+    } catch (error) {
+      console.error("Error printing report bill:", error)
+      this.showMessage(`Error printing bill ${bill.id}`, "error")
+    } finally {
+      button.disabled = false
+      button.textContent = "Print Bill"
+    }
   }
 
   calculateSalesmanBreakdown(sales) {
@@ -657,16 +890,25 @@ class AlmaxiBillingApp {
     const billingItemsContainer = document.getElementById("billingItems")
     const newItemHtml = `
       <div class="item-group" id="item_group_${this.itemCount}">
-          <div class="form-group">
-              <label for="amount_${this.itemCount}">Amount (Rs.):</label>
-              <input type="number" id="amount_${this.itemCount}" min="1">
-              <label for="quantity_${this.itemCount}" style="margin-left: 10px;">Qty:</label>
-              <input type="number" id="quantity_${this.itemCount}" min="1" value="1" style="width: 60px; display: inline-block; margin-right: 10px;">
-              <button type="button" class="remove-item-btn" data-id="${this.itemCount}" style="margin-left: 10px;">X</button>
+          <div class="billing-item-fields">
+              <div class="form-group billing-price-field">
+                  <label for="amount_${this.itemCount}">Price (Rs.):</label>
+                  <input type="number" id="amount_${this.itemCount}" min="1">
+              </div>
+              <div class="form-group billing-pairs-field">
+                  <label for="quantity_${this.itemCount}">Pairs:</label>
+                  <input type="number" id="quantity_${this.itemCount}" min="1" step="1" value="1">
+              </div>
+              <div class="form-group billing-item-field">
+                  <label for="item_${this.itemCount}">Item:</label>
+                  <input type="text" id="item_${this.itemCount}" placeholder="e.g. Men’s sneakers">
+              </div>
           </div>
+          <button type="button" class="remove-item-btn" data-id="${this.itemCount}" aria-label="Remove item">×</button>
       </div>
     `
     billingItemsContainer.insertAdjacentHTML("beforeend", newItemHtml)
+    this.activeBillingInput = document.getElementById(`amount_${this.itemCount}`)
 
     this.updateTotalAmount(); // Update total after adding new item
 
@@ -699,6 +941,8 @@ class AlmaxiBillingApp {
   }
 
   async loadStatementReport() {
+    if (!this.requireStatementAccess()) return
+    const accessToken = this.statementAccessToken
     const fromDate = document.getElementById("fromDate").value
     const toDate = document.getElementById("toDate").value
     
@@ -714,14 +958,17 @@ class AlmaxiBillingApp {
 
     try {
       const sales = await window.electronAPI.getDateRangeSales({ fromDate, toDate })
+      if (this.statementAccessToken !== accessToken) return
       this.displayStatementReport(sales, fromDate, toDate)
     } catch (error) {
+      if (this.statementAccessToken !== accessToken) return
       console.error("Error loading statement report:", error)
       this.showMessage(`Error loading statement report: ${error.message}`, "error")
     }
   }
 
   displayStatementReport(sales, fromDate, toDate) {
+    if (!this.statementsUnlocked || this.currentPage !== "statements") return
     const totalRevenue = sales.reduce((sum, sale) => sum + sale.totalAmount, 0)
     const totalSales = sales.length
 
@@ -825,6 +1072,8 @@ class AlmaxiBillingApp {
   }
 
   async printReport(type) {
+    if (type === "statement" && !this.requireStatementAccess()) return
+    const accessToken = this.statementAccessToken
     let sales = [];
     let period = "";
 
@@ -835,7 +1084,7 @@ class AlmaxiBillingApp {
           this.showMessage("Please select a date to print the daily report", "error");
           return;
         }
-        sales = await window.electronAPI.getDailySales(date);
+        sales = (await window.electronAPI.getDailySales(date)).filter(sale => sale.type !== "return");
         period = `Daily Report for ${new Date(date).toLocaleDateString()}`;
       } else if (type === "statement") {
         const fromDate = document.getElementById("fromDate").value;
@@ -848,6 +1097,7 @@ class AlmaxiBillingApp {
         period = `Statement Report from ${new Date(fromDate).toLocaleDateString()} to ${new Date(toDate).toLocaleDateString()}`;
       }
 
+      if (type === "statement" && this.statementAccessToken !== accessToken) return
       if (sales.length === 0) {
         this.showMessage("No sales data to print for the selected period.", "info");
         return;
@@ -877,6 +1127,7 @@ class AlmaxiBillingApp {
   }
 
   calculateItemTotal(changedInput) {
+    if (!this.isNumberPadInput) this.numberPadLastValue = null
     // If the changed input is a quantity field and is empty, set it to 1
     if (changedInput.id.startsWith('quantity_') && !changedInput.value) {
       changedInput.value = '1';
@@ -887,112 +1138,22 @@ class AlmaxiBillingApp {
 
   updateTotalAmount() {
     let grandTotal = 0;
+    let totalPairs = 0;
     for (let i = 1; i <= this.itemCount; i++) {
       const quantityInput = document.getElementById(`quantity_${i}`);
       const amountInput = document.getElementById(`amount_${i}`);
       
       if (quantityInput && amountInput) {
-        const quantity = Number(quantityInput.value) || 1;
-        const amount = Number(amountInput.value) || 0;
-        grandTotal += quantity * amount;
+        const quantity = Number(quantityInput.value);
+        const amount = Number(amountInput.value);
+        if (Number.isSafeInteger(quantity) && quantity > 0 && Number.isFinite(amount) && amount > 0) {
+          grandTotal += quantity * amount;
+          totalPairs += quantity;
+        }
       }
     }
     document.getElementById('totalBillAmount').textContent = `Rs. ${grandTotal.toLocaleString()}`;
-  }
-
-  async loadLabelHistory() {
-    try {
-      const history = await window.electronAPI.getLabelHistory();
-      this.labelHistory = history; // Store full history for filtering
-      this.displayLabelHistory(history);
-    } catch (error) {
-      console.error("Error loading label history:", error);
-      this.showMessage("Error loading label history", "error");
-    }
-  }
-
-  displayLabelHistory(history) {
-    const historyList = document.getElementById("labelHistoryList");
-    
-    if (history.length === 0) {
-      historyList.innerHTML = '<p class="loading">No previous labels found.</p>';
-      return;
-    }
-
-    historyList.innerHTML = history
-      .map(label => {
-        const date = new Date(label.timestamp).toLocaleDateString();
-        const time = new Date(label.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
-        
-        return `
-          <div class="history-item" data-label-id="${label.id}">
-            <button class="history-item-reprint" onclick="event.stopPropagation(); app.reprintLabel('${label.shoeName}', '${label.barcode}', '${label.price}')">🖨️</button>
-            <div class="history-item-name">${label.shoeName}</div>
-            <div class="history-item-price">Rs. ${label.price}</div>
-            <div class="history-item-date">${date} ${time}</div>
-          </div>
-        `;
-      })
-      .join('');
-
-    // Add click event listeners to history items
-    document.querySelectorAll('.history-item').forEach(item => {
-      item.addEventListener('click', (e) => {
-        if (e.target.classList.contains('history-item-reprint')) return;
-        
-        const labelId = item.dataset.labelId;
-        const label = history.find(l => l.id === labelId);
-        if (label) {
-          this.fillLabelForm(label);
-        }
-      });
-    });
-  }
-
-  fillLabelForm(label) {
-    document.getElementById("labelShoeName").value = label.shoeName;
-    document.getElementById("labelPrice").value = label.price;
-    
-    // Update preview
-    document.getElementById("previewShoeName").textContent = label.shoeName;
-    document.getElementById("previewPrice").textContent = `Rs:${label.price}`;
-    
-    // Update barcode preview
-    const previewBarcodeEl = document.getElementById("previewBarcode");
-    if (previewBarcodeEl) {
-      JsBarcode(previewBarcodeEl, label.barcode, {
-        format: "CODE128",
-        displayValue: false,
-        width: 2,
-        height: 50,
-        margin: 0,
-        fontSize: 14,
-        textMargin: 4
-      });
-    }
-  }
-
-  async reprintLabel(shoeName, barcode, price) {
-    try {
-      await window.electronAPI.printLabel({ shoeName, barcode, price });
-      this.showMessage("Label reprinted successfully!", "success");
-      this.loadLabelHistory(); // Refresh history to show updated timestamp
-    } catch (error) {
-      console.error("Error reprinting label:", error);
-      this.showMessage("Error reprinting label", "error");
-    }
-  }
-
-  filterLabelHistory(searchTerm) {
-    if (!this.labelHistory) return;
-    
-    const filteredHistory = this.labelHistory.filter(label => {
-      const nameMatch = label.shoeName.toLowerCase().includes(searchTerm.toLowerCase());
-      const priceMatch = label.price.toString().includes(searchTerm);
-      return nameMatch || priceMatch;
-    });
-    
-    this.displayLabelHistory(filteredHistory);
+    document.getElementById('totalBillPairs').textContent = totalPairs.toLocaleString();
   }
 
 }

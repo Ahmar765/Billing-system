@@ -3,9 +3,10 @@ const path = require("path")
 const fs = require("fs").promises
 const fssync = require("fs")
 const PDFDocument = require('pdfkit');
-const bwipjs = require('bwip-js');
 
 let mainWindow
+const statementAccess = new WeakSet()
+const STATEMENT_PASSWORD = "sethi123"
 
 // Resolve data path to user data directory for persistence across updates
 function getDataPath(relativePath) {
@@ -42,6 +43,9 @@ function createWindow() {
     show: false,
   })
 
+  mainWindow.webContents.on("did-start-loading", () => {
+    statementAccess.delete(mainWindow.webContents)
+  })
   mainWindow.loadFile("src/index.html")
   mainWindow.once("ready-to-show", () => {
     mainWindow.show()
@@ -91,13 +95,6 @@ async function ensureDirectories() {
       await fs.writeFile(settingsFile, JSON.stringify({}))
     }
 
-    // Create label-history.json if it doesn't exist
-    const labelHistoryFile = path.join(dataDir, "label-history.json")
-    try {
-      await fs.access(labelHistoryFile)
-    } catch {
-      await fs.writeFile(labelHistoryFile, JSON.stringify([]))
-    }
   } catch (error) {
     console.error("Error creating directories:", error)
   }
@@ -167,6 +164,19 @@ async function migrateDataIfNeeded() {
 ensureDirectories().then(migrateDataIfNeeded)
 
 // IPC Handlers
+ipcMain.handle("unlock-statements", (event, password) => {
+  if (password !== STATEMENT_PASSWORD) {
+    statementAccess.delete(event.sender)
+    return false
+  }
+  statementAccess.add(event.sender)
+  return true
+})
+
+ipcMain.handle("lock-statements", (event) => {
+  statementAccess.delete(event.sender)
+})
+
 ipcMain.handle("get-salesmen", async () => {
   try {
     const salesmenFile = path.join(getDataPath("data"), "salesmen.json")
@@ -238,7 +248,6 @@ ipcMain.handle("save-bill", async (event, bill) => {
     const newBill = {
       id: Date.now().toString(),
       salesman: bill.salesman,
-      category: bill.category,
       items: bill.items,
       totalAmount: bill.totalAmount,
       timestamp: new Date().toISOString(),
@@ -295,6 +304,9 @@ ipcMain.handle("get-daily-sales", async (event, date) => {
 })
 
 ipcMain.handle("get-date-range-sales", async (event, { fromDate, toDate }) => {
+  if (!statementAccess.has(event.sender)) {
+    throw new Error("Please unlock Statements first.")
+  }
   try {
     const salesDir = path.join(getDataPath("data"), "sales")
     const files = await fs.readdir(salesDir)
@@ -361,12 +373,20 @@ ipcMain.handle("print-receipt", async (event, bill) => {
     const dateStr = `${day}-${month}-${year}`
     const timeStr = date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })
 
-    const itemsHtml = bill.items.map(item => `
+    const itemsHtml = bill.items.map(item => {
+      const productName = String(item.product || item.item || item.name || "General Sale")
+        .replace(/[&<>"']/g, character => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" })[character])
+      return `
       <div style="display:flex; justify-content:space-between; width:100%; margin-top:4px;">
-          <span>${item.product || "General Sale"} ${item.quantity && item.quantity > 1 ? `(${item.quantity} x Rs.${item.amount})` : ''}</span>
+          <span>${productName} ${item.quantity && item.quantity > 1 ? `(${item.quantity} x Rs.${item.amount})` : ''}</span>
           <span>Rs. ${(item.total || item.amount).toLocaleString()}</span>
       </div>
-    `).join("")
+    `
+    }).join("")
+    const totalPairs = bill.items.reduce((sum, item) => {
+      const quantity = Number(item.quantity ?? 1)
+      return sum + (Number.isSafeInteger(quantity) && quantity > 0 ? quantity : 1)
+    }, 0)
 
     const html = `
     <html>
@@ -379,7 +399,6 @@ ipcMain.handle("print-receipt", async (event, bill) => {
         <div style="margin:8px 0;">Date: ${dateStr}</div>
         <div style="margin:8px 0;">Time: ${timeStr}</div>
         <div style="margin:8px 0;">Salesman: ${bill.salesman}</div>
-        <div style="margin:8px 0;">Category: ${bill.category || 'Shoes'}</div>
         <div style="width:100%; border-top:1px dashed #ccc; margin:8px 0; padding-top:8px;"></div>
         <div style="width:100%;">
           <div style="display:flex; justify-content:space-between; width:100%; font-weight:bold; padding-bottom:4px; border-bottom:1px solid #ccc;">
@@ -387,11 +406,14 @@ ipcMain.handle("print-receipt", async (event, bill) => {
           </div>
           ${itemsHtml}
           <div style="width:100%; border-top:1px dashed #ccc; margin:8px 0; padding-top:8px;"></div>
+          <div style="display:flex; justify-content:space-between; width:100%; margin-bottom:6px; font-size:14px; font-weight:bold;">
+              <span>TOTAL PAIRS:</span><span>${totalPairs.toLocaleString()}</span>
+          </div>
           <div style="display:flex; justify-content:space-between; width:100%; font-size:18px; font-weight:bold;">
               <span>TOTAL:</span><span>Rs. ${bill.totalAmount.toLocaleString()}</span>
           </div>
         </div>
-        <div style="margin-top:12px; font-size:12px;">Contact us : 03336696039</div>
+        <div style="margin-top:12px; font-size:12px;">Contact us: <strong style="font-size:14px; font-weight:bold;">03336696039</strong></div>
         <div style="margin-top:16px; font-size:12px; text-align:center;">Thank you for your business!</div>
       </div>
     </body>
@@ -425,10 +447,13 @@ ipcMain.handle("print-receipt", async (event, bill) => {
   }
 })
 
-ipcMain.handle("print-sales-report", async (event, { sales, period }) => {
+ipcMain.handle("print-sales-report", async (event, { sales, period, type }) => {
+  if (type === "statement" && !statementAccess.has(event.sender)) {
+    throw new Error("Please unlock Statements first.")
+  }
   try {
-    // Calculate net total revenue (sales minus returns)
-    const totalRevenue = sales.reduce((sum, sale) => sum + sale.totalAmount, 0);
+    // Calculate report revenue
+    const totalRevenue = sales.reduce((sum, sale) => sum + Number(sale.totalAmount || 0), 0);
     const totalTransactions = sales.filter(sale => sale.type !== 'return').length;
 
     // Group sales by salesman and calculate net amounts
@@ -440,7 +465,7 @@ ipcMain.handle("print-sales-report", async (event, { sales, period }) => {
           billCount: 0
         };
       }
-      salesBySalesman[sale.salesman].netAmount += sale.totalAmount;
+      salesBySalesman[sale.salesman].netAmount += Number(sale.totalAmount || 0);
       if (sale.type !== 'return') {
         salesBySalesman[sale.salesman].billCount++;
       }
@@ -526,137 +551,3 @@ ipcMain.handle("print-sales-report", async (event, { sales, period }) => {
   }
 })
 
-// Label history handlers
-ipcMain.handle("get-label-history", async () => {
-  try {
-    const labelHistoryFile = path.join(getDataPath("data"), "label-history.json")
-    const data = await fs.readFile(labelHistoryFile, "utf8")
-    return JSON.parse(data)
-  } catch (error) {
-    console.error("Error reading label history:", error)
-    return []
-  }
-})
-
-ipcMain.handle("save-label-to-history", async (event, labelData) => {
-  try {
-    const labelHistoryFile = path.join(getDataPath("data"), "label-history.json")
-    let history = []
-    
-    try {
-      const data = await fs.readFile(labelHistoryFile, "utf8")
-      history = JSON.parse(data)
-    } catch {
-      // File doesn't exist yet or is empty
-    }
-
-    const newLabel = {
-      id: Date.now().toString(),
-      shoeName: labelData.shoeName,
-      price: labelData.price,
-      barcode: labelData.barcode,
-      timestamp: new Date().toISOString()
-    }
-
-    // Add to beginning of array (most recent first)
-    history.unshift(newLabel)
-    
-    // Keep only last 50 labels to prevent file from growing too large
-    if (history.length > 50) {
-      history = history.slice(0, 50)
-    }
-
-    await fs.writeFile(labelHistoryFile, JSON.stringify(history, null, 2))
-    return newLabel
-  } catch (error) {
-    console.error("Error saving label to history:", error)
-    throw error
-  }
-})
-
-ipcMain.handle("print-label", async (event, { shoeName, price }) => {
-  console.log("Received print-label request:", { shoeName, price });
-
-  // Save label to history first (only if it's a new unique combination)
-  try {
-    const labelHistoryFile = path.join(getDataPath("data"), "label-history.json")
-    let history = []
-    
-    try {
-      const data = await fs.readFile(labelHistoryFile, "utf8")
-      history = JSON.parse(data)
-    } catch {
-      // File doesn't exist yet or is empty
-    }
-
-    // Check if this exact combination already exists
-    const existingLabel = history.find(label => 
-      label.shoeName.toLowerCase() === shoeName.toLowerCase() && 
-      label.price === price
-    )
-
-    if (!existingLabel) {
-      // Only add if it doesn't already exist
-      const newLabel = {
-        id: Date.now().toString(),
-        shoeName: shoeName,
-        price: price,
-        timestamp: new Date().toISOString()
-      }
-
-      // Add to beginning of array (most recent first)
-      history.unshift(newLabel)
-      
-      // Keep only last 50 labels to prevent file from growing too large
-      if (history.length > 50) {
-        history = history.slice(0, 50)
-      }
-
-      await fs.writeFile(labelHistoryFile, JSON.stringify(history, null, 2))
-    } else {
-      // Update timestamp of existing label to show it was recently printed
-      existingLabel.timestamp = new Date().toISOString()
-      // Move to front of array
-      history = history.filter(label => label.id !== existingLabel.id)
-      history.unshift(existingLabel)
-      await fs.writeFile(labelHistoryFile, JSON.stringify(history, null, 2))
-    }
-  } catch (error) {
-    console.error("Error saving label to history:", error)
-  }
-
-  // Create HTML for the label (50mm x 25mm = ~189px x 94px at 96 DPI)
-  // Simple label without barcode - company name, shoe name, and price
-  const html = `
-  <html>
-  <body style="margin:0; padding:0; font-family:Helvetica,Arial,sans-serif;">
-      <div style="width:189px; height:94px; border:2px solid #333; padding:8px; box-sizing:border-box; display:flex; flex-direction:column; align-items:center; justify-content:center; background-color:#f9f9f9;">
-          <div style="font-size:12px; font-weight:bold; margin-bottom:4px; color:#000; text-transform:uppercase; letter-spacing:1px;">ALMAXI SHOES</div>
-          <div style="font-size:18px; font-weight:bold; margin-bottom:4px; text-align:center; line-height:1.1; color:#333;">${shoeName}</div>
-          <div style="font-size:16px; font-weight:bold; margin-top:2px; color:#000;">Rs:${price}</div>
-      </div>
-  </body>
-  </html>
-  `;
-
-  // Create a hidden BrowserWindow for printing (same method as receipt)
-  let printWindow = new BrowserWindow({
-      width: 200,
-      height: 120,
-      show: false,
-      webPreferences: {
-          nodeIntegration: false,
-          contextIsolation: true,
-      }
-  });
-
-  console.log("Generated HTML for label print window:", html);
-  printWindow.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(html));
-  printWindow.webContents.on('did-finish-load', () => {
-      printWindow.webContents.print({ silent: false, printBackground: true }, (success, errorType) => {
-          if (!success) console.error('Label print failed:', errorType);
-          printWindow.close();
-      });
-  });
-  return true;
-}); 

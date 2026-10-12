@@ -9,11 +9,11 @@ contextBridge.exposeInMainWorld("electronAPI", {
   getMonthlySales: (year, month) => ipcRenderer.invoke("get-monthly-sales", { year, month }),
   getYearlySales: (year) => ipcRenderer.invoke("get-yearly-sales", { year }),
   getDateRangeSales: (dateRange) => ipcRenderer.invoke("get-date-range-sales", dateRange),
+  unlockStatements: (password) => ipcRenderer.invoke("unlock-statements", password),
+  lockStatements: () => ipcRenderer.invoke("lock-statements"),
   printReceipt: (bill) => ipcRenderer.invoke("print-receipt", bill),
   saveReturn: (returnInfo) => ipcRenderer.invoke("save-return", returnInfo),
   printSalesReport: (reportData) => ipcRenderer.invoke("print-sales-report", reportData),
-  printLabel: (labelData) => ipcRenderer.invoke("print-label", labelData),
-  getLabelHistory: () => ipcRenderer.invoke("get-label-history"),
   getLastBill: () => ipcRenderer.invoke("get-last-bill"),
 })
 

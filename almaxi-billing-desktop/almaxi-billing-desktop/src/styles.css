@@ -57,6 +57,52 @@ body {
   color: white;
 }
 
+.statement-password-dialog {
+  width: min(400px, calc(100% - 2rem));
+  margin: auto;
+  padding: 1.5rem;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  color: #2d3748;
+  background: white;
+}
+
+.statement-password-dialog::backdrop {
+  background: rgba(0, 0, 0, 0.6);
+}
+
+.statement-password-form h2 {
+  margin-bottom: 0.75rem;
+}
+
+.statement-password-form > p {
+  margin-bottom: 1rem;
+}
+
+.statement-password-error {
+  min-height: 1.25rem;
+  color: #b91c1c;
+  font-size: 0.875rem;
+}
+
+.statement-password-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.75rem;
+}
+
+.statement-password-form input:focus-visible,
+.statement-password-actions button:focus-visible {
+  outline: 2px solid #4299e1;
+  outline-offset: 2px;
+}
+
+.statement-password-actions button:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
 .main {
   flex: 1;
   padding: 2rem;
@@ -89,10 +135,29 @@ body {
 }
 
 .billing-form,
-.salesman-form {
+.salesman-form,
+.return-form {
   background: white;
   padding: 2rem;
   border-radius: 12px;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
+}
+
+.billing-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(220px, 280px);
+  gap: 1.5rem;
+  align-items: start;
+}
+
+.billing-keypad {
+  grid-column: 2;
+  grid-row: 1;
+  width: 100%;
+  margin: 0;
+  padding: 1.5rem;
+  border-radius: 12px;
+  background: white;
   box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
 }
 
@@ -123,13 +188,87 @@ body {
 .item-group {
   display: flex;
   align-items: flex-end;
-  gap: 10px; /* Space between amount field and remove button */
+  gap: 10px;
   margin-bottom: 1.5rem;
 }
 
-.item-group .form-group {
-  margin-bottom: 0; /* Remove default margin for inner form-group */
-  flex-grow: 1; /* Allow the form-group to take available space */
+.billing-item-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: end;
+  gap: 0.75rem;
+  flex: 1;
+  min-width: 0;
+}
+
+.billing-item-fields .form-group {
+  min-width: 0;
+  margin-bottom: 0;
+}
+
+.billing-item-fields .billing-price-field {
+  grid-column: 1 / -1;
+}
+
+.billing-keypad {
+  width: min(100%, 360px);
+  margin: 0;
+}
+
+.billing-keypad h3 {
+  margin-bottom: 0.75rem;
+  color: #4a5568;
+  text-align: center;
+}
+
+.billing-number-pad {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+.billing-number-pad button {
+  min-height: 4.5rem;
+  border: 1px solid #cbd5e0;
+  border-radius: 8px;
+  background: #f7fafc;
+  color: #1a202c;
+  font: inherit;
+  font-size: 2rem;
+  font-weight: 700;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background-color 0.15s, transform 0.1s;
+}
+
+.billing-number-pad button:hover {
+  background: #e2e8f0;
+}
+
+.billing-number-pad button:active {
+  transform: scale(0.97);
+}
+
+.billing-number-pad button:focus-visible {
+  outline: 3px solid #667eea;
+  outline-offset: 2px;
+}
+
+.billing-number-pad button:nth-child(11) {
+  grid-column: 2;
+}
+
+@media (max-width: 720px) {
+  .billing-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .billing-keypad {
+    grid-column: 1;
+    grid-row: auto;
+    width: min(100%, 360px);
+    margin: 0 auto 1.5rem;
+  }
 }
 
 .remove-item-btn {
@@ -351,6 +490,61 @@ body {
   transition: background-color 0.3s;
 }
 
+.report-salesman-card {
+  transition: opacity 0.15s ease, transform 0.15s ease;
+}
+
+.report-salesman-card.is-dragging {
+  opacity: 0.45;
+}
+
+.salesman-card-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.salesman-drag-handle {
+  min-width: 2rem;
+  min-height: 2rem;
+  padding: 0.25rem;
+  border: 1px solid #cbd5e0;
+  border-radius: 6px;
+  background: white;
+  color: #4a5568;
+  font: inherit;
+  cursor: pointer;
+}
+
+.salesman-drag-handle:hover {
+  background: #edf2f7;
+}
+
+.salesman-drag-handle:focus-visible {
+  outline: 2px solid #4299e1;
+  outline-offset: 2px;
+}
+
+.salesman-drag-handle {
+  cursor: grab;
+}
+
+.salesman-drag-handle:active {
+  cursor: grabbing;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
 .salesman-header:hover {
   background: #edf2f7;
 }
@@ -392,12 +586,108 @@ body {
   max-height: none;
 }
 
+.return-history {
+  margin-top: 2rem;
+}
+
+.return-history h3 {
+  color: #2d3748;
+  margin-bottom: 1rem;
+}
+
+.return-date-filter {
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.return-report-status {
+  color: #718096;
+  font-size: 0.875rem;
+  margin-bottom: 1rem;
+}
+
+.return-salesman-section > summary {
+  list-style: none;
+  gap: 1rem;
+}
+
+.return-salesman-section > summary::-webkit-details-marker {
+  display: none;
+}
+
+.return-salesman-section > summary:focus-visible {
+  outline: 2px solid #4299e1;
+  outline-offset: -2px;
+}
+
+.return-salesman-section .salesman-summary {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.return-salesman-total {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  text-align: right;
+  color: #742a2a;
+}
+
+.return-salesman-total span {
+  font-size: 0.875rem;
+}
+
+.return-salesman-section[open] .salesman-details {
+  max-height: none;
+}
+
+.return-salesman-section[open] .expand-icon {
+  transform: rotate(180deg);
+}
+
+.return-report-total {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  margin-top: 1rem;
+  padding-top: 1rem;
+  border-top: 2px solid #e2e8f0;
+  color: #742a2a;
+  font-size: 1.125rem;
+}
+
 .salesman-sale-item {
   padding: 1rem;
   border-top: 1px solid #e2e8f0;
   display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
   justify-content: space-between;
   align-items: center;
+}
+
+.sale-actions {
+  margin-left: auto;
+  flex-shrink: 0;
+}
+
+.print-sale-bill-btn {
+  padding: 0.5rem 0.75rem;
+  font-size: 0.875rem;
+  white-space: nowrap;
+}
+
+.print-sale-bill-btn:focus-visible {
+  outline: 2px solid #2d3748;
+  outline-offset: 3px;
+}
+
+.print-sale-bill-btn:disabled {
+  opacity: 0.65;
+  cursor: wait;
+  transform: none;
 }
 
 .sale-info {
@@ -427,6 +717,11 @@ body {
 }
 
 .total-amount-display {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem 2rem;
   text-align: center;
   margin-top: 20px;
   padding: 15px;
@@ -435,11 +730,17 @@ body {
   box-shadow: 0 2px 5px rgba(0,0,0,0.1);
 }
 
+.total-amount-display .billing-total {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
 .total-amount-display label {
   font-size: 1.1rem;
   font-weight: 600;
   color: #333;
-  margin-right: 10px;
+  margin-right: 0;
 }
 
 .total-amount-display span {
@@ -448,80 +749,4 @@ body {
   color: #667eea;
 }
 
-.label-history {
-  margin-top: 2rem;
-  background: white;
-  padding: 2rem;
-  border-radius: 12px;
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
-}
 
-.label-history h3 {
-  margin-bottom: 1rem;
-  color: #2d3748;
-}
-
-.history-list {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-  gap: 1rem;
-  max-height: 400px;
-  overflow-y: auto;
-}
-
-.history-item {
-  padding: 1rem;
-  border: 2px solid #e2e8f0;
-  border-radius: 8px;
-  background: #f8fafc;
-  cursor: pointer;
-  transition: all 0.3s;
-  position: relative;
-}
-
-.history-item:hover {
-  border-color: #667eea;
-  background: #edf2f7;
-  transform: translateY(-2px);
-}
-
-.history-item-name {
-  font-weight: bold;
-  color: #2d3748;
-  margin-bottom: 0.5rem;
-  font-size: 1rem;
-}
-
-.history-item-price {
-  color: #667eea;
-  font-weight: 600;
-  margin-bottom: 0.5rem;
-}
-
-.history-item-date {
-  color: #718096;
-  font-size: 0.8rem;
-}
-
-.history-item-reprint {
-  position: absolute;
-  top: 0.5rem;
-  right: 0.5rem;
-  background: #667eea;
-  color: white;
-  border: none;
-  border-radius: 4px;
-  padding: 0.25rem 0.5rem;
-  font-size: 0.7rem;
-  cursor: pointer;
-  opacity: 0;
-  transition: opacity 0.3s;
-}
-
-.history-item:hover .history-item-reprint {
-  opacity: 1;
-}
-
-.history-item-reprint:hover {
-  background: #5a67d8;
-}

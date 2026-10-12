@@ -49,7 +49,6 @@
   },
   "dependencies": {
     "escpos": "^2.4.15",
-    "pdfkit": "^0.13.0",
-    "bwip-js": "^2.1.2"
+    "pdfkit": "^0.13.0"
   }
 } 

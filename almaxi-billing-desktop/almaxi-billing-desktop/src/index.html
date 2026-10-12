@@ -92,104 +92,17 @@
           font-size: 0.9em;
       }
 
-      /* Urdu Keyboard Styles */
-      .urdu-keyboard {
-          position: fixed;
-          bottom: 20px;
-          right: 20px;
-          background: white;
-          border: 2px solid #333;
-          border-radius: 10px;
-          box-shadow: 0 4px 20px rgba(0,0,0,0.3);
-          z-index: 1000;
-          max-width: 500px;
-          font-family: 'Noto Nastaliq Urdu', Arial, sans-serif;
-      }
-
-      .keyboard-header {
-          background: #007bff;
-          color: white;
-          padding: 10px 15px;
-          border-radius: 8px 8px 0 0;
-          display: flex;
-          justify-content: space-between;
-          align-items: center;
-          font-weight: bold;
-      }
-
-      .close-btn {
-          background: none;
-          border: none;
-          color: white;
-          font-size: 20px;
-          cursor: pointer;
-          padding: 0;
-          width: 25px;
-          height: 25px;
-      }
-
-      .keyboard-rows {
-          padding: 15px;
-      }
-
-      .keyboard-row {
-          display: flex;
-          gap: 5px;
-          margin-bottom: 8px;
-          justify-content: center;
-      }
-
-      .key {
-          background: #f8f9fa;
-          border: 1px solid #ddd;
-          border-radius: 5px;
-          padding: 8px 12px;
-          cursor: pointer;
-          font-size: 16px;
-          min-width: 35px;
-          text-align: center;
-          transition: background-color 0.2s;
-      }
-
-      .key:hover {
-          background: #e9ecef;
-      }
-
-      .key:active {
-          background: #007bff;
-          color: white;
-      }
-
-      .space-key {
-          flex: 2;
-      }
-
-      .backspace-key {
-          background: #dc3545;
-          color: white;
-      }
-
-      .backspace-key:hover {
-          background: #c82333;
-      }
-
-      .keyboard-toggle {
-          text-align: center;
-          margin: 20px 0;
-      }
     </style>
   </head>
 <body>
     <div class="app">
         <header class="header">
-            <h1> Almaxi Shoes - Billing System</h1>
-            <h1>🦶 Almaxi Shoes - Billing System</h1>
+            <h1>Almaxi Shoes - Billing System</h1>
             <nav class="nav">
                 <button class="nav-btn active" data-page="billing">💰 Billing</button>
                 <button class="nav-btn" data-page="salesmen">👤 Salesmen</button>
                 <button class="nav-btn" data-page="reports">📊 Reports</button>
                 <button class="nav-btn" data-page="statements">📋 Statements</button>
-                <button class="nav-btn" data-page="label-print">🏷️ Print Label</button>
                 <button class="nav-btn" data-page="returns">↩️ Return Product</button>
             </nav>
         </header>
@@ -201,6 +114,7 @@
                     <h2>💰 Create New Bill</h2>
                 </div>
                 
+                <div class="billing-layout">
                 <form id="billingForm" class="billing-form" novalidate>
                     <div class="form-group">
                         <label for="salesman">Salesman:</label>
@@ -209,31 +123,35 @@
                         </select>
                     </div>
                     
-                    <div class="form-group">
-                        <label for="category">Category:</label>
-                        <select id="category">
-                            <option value="">Select Category</option>
-                            <option value="men">Men</option>
-                            <option value="women">Women</option>
-                            <option value="kids">Kids</option>
-                        </select>
-                    </div>
-
                     <div id="billingItems">
                         <!-- Initial item row -->
                         <div class="item-group" id="item_group_1">
-                            <div class="form-group">
-                                <label for="amount_1">Amount (Rs.):</label>
-                                <input type="number" id="amount_1" min="1">
-                                <label for="quantity_1" style="margin-left: 10px;">Qty:</label>
-                                <input type="number" id="quantity_1" min="1" value="1" style="width: 60px; display: inline-block; margin-right: 10px;">
+                            <div class="billing-item-fields">
+                                <div class="form-group billing-price-field">
+                                    <label for="amount_1">Price (Rs.):</label>
+                                    <input type="number" id="amount_1" min="1">
+                                </div>
+                                <div class="form-group billing-pairs-field">
+                                    <label for="quantity_1">Pairs:</label>
+                                    <input type="number" id="quantity_1" min="1" step="1" value="1">
+                                </div>
+                                <div class="form-group billing-item-field">
+                                    <label for="item_1">Item:</label>
+                                    <input type="text" id="item_1" placeholder="e.g. Men’s sneakers">
+                                </div>
                             </div>
                         </div>
                     </div>
 
-                    <div class="form-group total-amount-display">
-                        <label>Total Amount:</label>
-                        <span id="totalBillAmount">Rs. 0</span>
+                    <div class="form-group total-amount-display" role="status" aria-live="polite" aria-atomic="true">
+                        <div class="billing-total">
+                            <label>Total Amount:</label>
+                            <span id="totalBillAmount">Rs. 0</span>
+                        </div>
+                        <div class="billing-total">
+                            <label>Total Pairs:</label>
+                            <span id="totalBillPairs">0</span>
+                        </div>
                     </div>
                     
                     <div class="form-actions" style="margin-top: 1rem;">
@@ -241,6 +159,24 @@
                         <button type="button" id="printLastBillBtn" class="btn btn-info" style="margin-left: 0.5rem;">🖨️ Print Last Bill Copy</button>
                     </div>
                 </form>
+                <section class="billing-keypad" aria-labelledby="billingKeypadTitle">
+                    <h3 id="billingKeypadTitle">Number Pad</h3>
+                    <div id="billingNumberPad" class="billing-number-pad" role="group" aria-label="Billing number pad">
+                        <button type="button" data-digit="9" aria-label="9">9</button>
+                        <button type="button" data-digit="8" aria-label="8">8</button>
+                        <button type="button" data-digit="7" aria-label="7">7</button>
+                        <button type="button" data-digit="6" aria-label="6">6</button>
+                        <button type="button" data-digit="5" aria-label="5">5</button>
+                        <button type="button" data-digit="4" aria-label="4">4</button>
+                        <button type="button" data-digit="3" aria-label="3">3</button>
+                        <button type="button" data-digit="2" aria-label="2">2</button>
+                        <button type="button" data-digit="1" aria-label="1">1</button>
+                        <span aria-hidden="true"></span>
+                        <button type="button" data-digit="0" aria-label="0">0</button>
+                        <span aria-hidden="true"></span>
+                    </div>
+                </section>
+                </div>
             </div>
 
             <!-- Salesmen Management Page -->
@@ -295,6 +231,7 @@
                     <div class="report-breakdown">
                         <h3>🧮 Salesman Breakdown</h3>
                         <div id="salesmanBreakdown" class="breakdown"></div>
+                        <p id="salesmanOrderStatus" class="visually-hidden" role="status" aria-live="polite"></p>
                     </div>
                 </div>
             </div>
@@ -342,100 +279,6 @@
                 </div>
             </div>
 
-            <!-- Label Printing Page -->
-            <div id="label-print" class="page">
-                <div class="page-header">
-                    <h2>🏷️ Print Shoe Label</h2>
-                </div>
-                <form id="labelForm" class="billing-form">
-                    <div class="form-group">
-                        <label for="labelShoeName">Shoe Name:</label>
-                        <input type="text" id="labelShoeName" required placeholder="e.g., pumipi ladies">
-                    </div>
-                    
-                    <div class="form-group">
-                        <label for="labelPrice">Price (Rs.):</label>
-                        <input type="number" id="labelPrice" required min="1">
-                    </div>
-                    <div class="form-actions">
-                        <button type="submit" class="btn btn-primary">🖨️ Print Label</button>
-                    </div>
-                </form>
-                <div id="labelPreview" style="margin-top:2rem; text-align:center;">
-                    <h3>Label Preview:</h3>
-                    <div id="labelPreviewBox" style="display:inline-block; border:2px solid #333; padding:1.5rem; min-width:250px; background-color:#f9f9f9; border-radius:8px; box-shadow:0 2px 4px rgba(0,0,0,0.1);">
-                        <div id="previewHeader" style="font-size:1.2rem; font-weight:bold; color:#000; margin-bottom:0.5rem; text-transform:uppercase; letter-spacing:1px;">ALMAXI SHOES</div>
-                        <div id="previewShoeName" style="font-size:1.8rem; margin:1rem 0; color:#333; font-weight:bold;">pumipi ladies</div>
-                        <div id="previewPrice" style="font-size:2rem; font-weight:bold; color:#000; margin-top:1rem;">Rs: 1699</div>
-                    </div>
-                </div>
-
-                <!-- Floating Urdu Keyboard -->
-                <div id="urduKeyboard" class="urdu-keyboard" style="display: none;">
-                    <div class="keyboard-header">
-                        <span>Urdu Keyboard</span>
-                        <button id="closeKeyboard" class="close-btn">×</button>
-                    </div>
-                    <div class="keyboard-rows">
-                        <div class="keyboard-row">
-                            <button class="key">ض</button>
-                            <button class="key">ص</button>
-                            <button class="key">ث</button>
-                            <button class="key">ق</button>
-                            <button class="key">ف</button>
-                            <button class="key">غ</button>
-                            <button class="key">ع</button>
-                            <button class="key">ہ</button>
-                            <button class="key">خ</button>
-                            <button class="key">ح</button>
-                            <button class="key">ج</button>
-                        </div>
-                        <div class="keyboard-row">
-                            <button class="key">ش</button>
-                            <button class="key">س</button>
-                            <button class="key">ی</button>
-                            <button class="key">ب</button>
-                            <button class="key">ل</button>
-                            <button class="key">ا</button>
-                            <button class="key">ت</button>
-                            <button class="key">ن</button>
-                            <button class="key">م</button>
-                            <button class="key">ک</button>
-                            <button class="key">گ</button>
-                        </div>
-                        <div class="keyboard-row">
-                            <button class="key">ظ</button>
-                            <button class="key">ط</button>
-                            <button class="key">ذ</button>
-                            <button class="key">د</button>
-                            <button class="key">ز</button>
-                            <button class="key">ر</button>
-                            <button class="key">و</button>
-                            <button class="key">پ</button>
-                            <button class="key">چ</button>
-                            <button class="key">ژ</button>
-                        </div>
-                        <div class="keyboard-row">
-                            <button class="key space-key">Space</button>
-                            <button class="key backspace-key">⌫</button>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Keyboard Toggle Button -->
-                <div class="keyboard-toggle">
-                    <button id="toggleUrduKeyboard" class="btn btn-secondary">🔤 Urdu Keyboard</button>
-                </div>
-
-                <div class="label-history">
-                    <h3>Previous Labels</h3>
-                    <div class="search-container" style="margin-bottom: 1rem;">
-                        <input type="text" id="labelSearchInput" placeholder="Search labels by name or price..." style="width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 4px; font-size: 14px;">
-                    </div>
-                    <div id="labelHistoryList" class="history-list"></div>
-                </div>
-            </div>
-
             <!-- Return Product Page -->
             <div id="returns" class="page">
                 <div class="page-header">
@@ -460,12 +303,40 @@
                         <button type="submit" class="btn btn-danger">↩️ Process Return</button>
                     </div>
                 </form>
+                <section class="report-content return-history" aria-labelledby="returnHistoryHeading">
+                    <h3 id="returnHistoryHeading">Returns by Salesman</h3>
+                    <div class="date-selector return-date-filter">
+                        <label for="returnReportDate">Return Date:</label>
+                        <input type="date" id="returnReportDate">
+                        <button type="button" id="loadReturnReport" class="btn btn-info">Show Returns</button>
+                    </div>
+                    <p id="returnReportStatus" class="return-report-status" role="status" aria-live="polite">Select a date to view returns.</p>
+                    <div id="returnSalesmanBreakdown" class="breakdown"></div>
+                    <div class="return-report-total">
+                        <span>Total Returns:</span>
+                        <strong id="returnTotalAmount">Rs. 0</strong>
+                    </div>
+                </section>
             </div>
         </main>
     </div>
 
 
+    <dialog id="statementPasswordDialog" class="statement-password-dialog" aria-labelledby="statementPasswordTitle" aria-describedby="statementPasswordHelp">
+        <form id="statementPasswordForm" class="statement-password-form">
+            <h2 id="statementPasswordTitle">Unlock Statements</h2>
+            <p id="statementPasswordHelp">Enter the password to view and print statements.</p>
+            <div class="form-group">
+                <label for="statementPasswordInput">Password:</label>
+                <input type="password" id="statementPasswordInput" required autocomplete="current-password" autofocus aria-describedby="statementPasswordError">
+            </div>
+            <p id="statementPasswordError" class="statement-password-error" role="alert"></p>
+            <div class="statement-password-actions">
+                <button type="button" id="cancelStatementPassword" class="btn btn-info">Cancel</button>
+                <button type="submit" id="unlockStatementsBtn" class="btn btn-primary">Unlock</button>
+            </div>
+        </form>
+    </dialog>
     <script src="./app.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.5/dist/JsBarcode.all.min.js"></script>
 </body>
 </html>
