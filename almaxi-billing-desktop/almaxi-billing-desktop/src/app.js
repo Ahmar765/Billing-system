@@ -3,9 +3,6 @@ class AlmaxiBillingApp {
     this.currentPage = "billing"
     this.salesmen = []
     this.itemCount = 1 // Initialize item count for billing
-    this.activeBillingInput = null
-    this.numberPadLastValue = null
-    this.isNumberPadInput = false
     this.statementsUnlocked = false
     this.statementAccessToken = null
     this.statementUnlockPending = false
@@ -223,13 +220,6 @@ class AlmaxiBillingApp {
     // Amount input enter key logic (event delegation) and total amount calculation
     const billingItemsContainer = document.getElementById("billingItems");
     if (billingItemsContainer) {
-      billingItemsContainer.addEventListener("focusin", event => {
-        if (event.target.matches('input[type="number"]')) {
-          if (this.activeBillingInput !== event.target) this.numberPadLastValue = null
-          this.activeBillingInput = event.target
-        }
-      })
-
       billingItemsContainer.addEventListener("keydown", (e) => {
         if (e.target.id.startsWith("amount_") && e.key === "Enter") {
           e.preventDefault(); // Prevent form submission
@@ -243,32 +233,6 @@ class AlmaxiBillingApp {
         }
       });
     }
-
-    const numberPad = document.getElementById("billingNumberPad")
-    numberPad?.addEventListener("click", event => {
-      const key = event.target.closest("[data-digit]")
-      if (!key) return
-
-      let input = this.activeBillingInput
-      if (!input?.isConnected || !billingItemsContainer.contains(input)) {
-        input = document.getElementById("amount_1")
-      }
-      if (!input) return
-
-      const digit = key.dataset.digit
-      const isFirstDigit = this.numberPadLastValue === null
-      if (isFirstDigit && input.id.startsWith("quantity_") && input.value === "1") {
-        input.value = digit
-      } else {
-        input.value = input.value === "0" ? digit : `${input.value}${digit}`
-      }
-      this.numberPadLastValue = input.value
-      this.isNumberPadInput = true
-      input.dispatchEvent(new Event("input", { bubbles: true }))
-      this.isNumberPadInput = false
-      input.focus()
-    })
-    
 
     // Salesman form
     const salesmanForm = document.getElementById("salesmanForm")
@@ -329,6 +293,9 @@ class AlmaxiBillingApp {
         });
     }
 
+    this.setupVirtualKeyboard("billingKeyboard", "billingForm", "#amount_1")
+    this.setupVirtualKeyboard("returnKeyboard", "returnForm", "#returnAmount")
+
     const loadReturnReportBtn = document.getElementById("loadReturnReport")
     loadReturnReportBtn.addEventListener("click", () => this.loadReturnReport())
     document.getElementById("returnReportDate").addEventListener("change", () => this.loadReturnReport())
@@ -351,6 +318,168 @@ class AlmaxiBillingApp {
       console.error("Error loading salesmen:", error)
       this.showMessage("Error loading salesmen", "error")
     }
+  }
+
+  setupVirtualKeyboard(keyboardId, formId, fallbackSelector) {
+    const keyboard = document.getElementById(keyboardId)
+    const form = document.getElementById(formId)
+    if (!keyboard || !form) return
+
+    const letters = keyboard.querySelector(".keyboard-letters")
+    const numbers = keyboard.querySelector(".keyboard-numbers")
+    let activeControl = null
+    let isShifted = false
+    let lastNumberTarget = null
+    let selectBuffer = ""
+    let selectBufferTimer = null
+
+    const makeKey = (parent, label, key, className, ariaLabel) => {
+      const button = document.createElement("button")
+      button.type = "button"
+      button.className = className
+      button.dataset.key = key
+      button.textContent = label
+      button.setAttribute("aria-label", ariaLabel || label)
+      parent.appendChild(button)
+      return button
+    }
+
+    ["qwertyuiop", "asdfghjkl"].forEach(rowText => {
+      const row = document.createElement("div")
+      row.className = "keyboard-letter-row"
+      for (const letter of rowText) {
+        makeKey(row, letter, letter, "keyboard-letter-key", letter)
+      }
+      letters.appendChild(row)
+    })
+
+    const bottomLetters = document.createElement("div")
+    bottomLetters.className = "keyboard-letter-row"
+    makeKey(bottomLetters, "⇧", "shift", "keyboard-action-key keyboard-wide-key", "Toggle uppercase")
+      .setAttribute("aria-pressed", "false")
+    for (const letter of "zxcvbnm") {
+      makeKey(bottomLetters, letter, letter, "keyboard-letter-key", letter)
+    }
+    makeKey(bottomLetters, "⌫", "backspace", "keyboard-action-key keyboard-wide-key", "Backspace")
+    letters.appendChild(bottomLetters)
+
+    const controls = document.createElement("div")
+    controls.className = "keyboard-letter-row keyboard-controls-row"
+    makeKey(controls, "Space", "space", "keyboard-action-key keyboard-space-key", "Space")
+    makeKey(controls, "Clear", "clear", "keyboard-action-key keyboard-clear-key", "Clear field")
+    letters.appendChild(controls)
+
+    if (!numbers.querySelector("button[data-key]")) {
+      ["987", "654", "321"].forEach(rowText => {
+        const row = document.createElement("div")
+        row.className = "keyboard-number-row"
+        for (const digit of rowText) {
+          makeKey(row, digit, digit, "keyboard-number-key", digit)
+        }
+        numbers.appendChild(row)
+      })
+      const zeroRow = document.createElement("div")
+      zeroRow.className = "keyboard-number-row"
+      zeroRow.appendChild(document.createElement("span"))
+      makeKey(zeroRow, "0", "0", "keyboard-number-key", "0")
+      zeroRow.appendChild(document.createElement("span"))
+      numbers.appendChild(zeroRow)
+    }
+
+    form.addEventListener("focusin", event => {
+      if (event.target.matches('input[type="text"], input[type="number"], select')) {
+        if (activeControl !== event.target) {
+          lastNumberTarget = null
+          selectBuffer = ""
+        }
+        activeControl = event.target
+      }
+    })
+
+    keyboard.addEventListener("click", event => {
+      const keyButton = event.target.closest("button[data-key]")
+      if (!keyButton) return
+      const key = keyButton.dataset.key
+
+      if (key === "shift") {
+        isShifted = !isShifted
+        keyboard.querySelectorAll(".keyboard-letter-key").forEach(button => {
+          button.textContent = isShifted ? button.dataset.key.toUpperCase() : button.dataset.key
+        })
+        keyButton.setAttribute("aria-pressed", String(isShifted))
+        return
+      }
+
+      if (key === "enter") {
+        let target = activeControl
+        if (!target?.isConnected || !form.contains(target)) {
+          target = form.querySelector(fallbackSelector)
+        }
+        if (!target) return
+
+        const enterEvent = new KeyboardEvent("keydown", {
+          key: "Enter",
+          bubbles: true,
+          cancelable: true
+        })
+        target.dispatchEvent(enterEvent)
+        if (!enterEvent.defaultPrevented) form.requestSubmit()
+        return
+      }
+
+      let target = activeControl
+      if (!target?.isConnected || !form.contains(target)) {
+        target = form.querySelector(fallbackSelector)
+      }
+      if (!target) return
+
+      if (target.tagName === "SELECT") {
+        if (key.length === 1 && /[a-z]/i.test(key)) {
+          selectBuffer += key.toLowerCase()
+          const option = [...target.options].find(item => item.textContent.trim().toLowerCase().startsWith(selectBuffer))
+            || [...target.options].find(item => item.textContent.trim().toLowerCase().startsWith(key.toLowerCase()))
+          if (option) {
+            target.value = option.value
+            target.dispatchEvent(new Event("change", { bubbles: true }))
+          }
+          clearTimeout(selectBufferTimer)
+          selectBufferTimer = setTimeout(() => { selectBuffer = "" }, 900)
+        }
+        target.focus()
+        return
+      }
+
+      const isNumeric = target.type === "number"
+      if (isNumeric && key.length === 1 && !/\d/.test(key)) return
+      if (!isNumeric && key === "space") {
+        target.setRangeText(" ", target.selectionStart, target.selectionEnd, "end")
+      } else if (key === "backspace") {
+        if (isNumeric) {
+          target.value = target.value.slice(0, -1)
+        } else {
+          let start = target.selectionStart
+          const end = target.selectionEnd
+          if (start === end && start > 0) start--
+          target.setRangeText("", start, end, "end")
+        }
+      } else if (key === "clear") {
+        target.value = ""
+      } else if (key.length === 1) {
+        const character = isShifted ? key.toUpperCase() : key
+        if (isNumeric) {
+          const isFirstNumberKey = lastNumberTarget !== target
+          target.value = isFirstNumberKey && target.id.startsWith("quantity_") && target.value === "1"
+            ? character
+            : target.value === "0" ? character : `${target.value}${character}`
+          lastNumberTarget = target
+        } else {
+          target.setRangeText(character, target.selectionStart, target.selectionEnd, "end")
+        }
+      }
+
+      target.dispatchEvent(new Event("input", { bubbles: true }))
+      target.focus()
+    })
   }
 
   updateSalesmenDropdown() {
@@ -515,7 +644,6 @@ class AlmaxiBillingApp {
         </div>
       `
       this.itemCount = 1
-      this.activeBillingInput = document.getElementById("amount_1")
 
       // Focus on the first amount input after successful billing
       document.getElementById('amount_1').focus();
@@ -908,7 +1036,6 @@ class AlmaxiBillingApp {
       </div>
     `
     billingItemsContainer.insertAdjacentHTML("beforeend", newItemHtml)
-    this.activeBillingInput = document.getElementById(`amount_${this.itemCount}`)
 
     this.updateTotalAmount(); // Update total after adding new item
 
@@ -1127,7 +1254,6 @@ class AlmaxiBillingApp {
   }
 
   calculateItemTotal(changedInput) {
-    if (!this.isNumberPadInput) this.numberPadLastValue = null
     // If the changed input is a quantity field and is empty, set it to 1
     if (changedInput.id.startsWith('quantity_') && !changedInput.value) {
       changedInput.value = '1';

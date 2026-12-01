@@ -159,21 +159,32 @@
                         <button type="button" id="printLastBillBtn" class="btn btn-info" style="margin-left: 0.5rem;">🖨️ Print Last Bill Copy</button>
                     </div>
                 </form>
-                <section class="billing-keypad" aria-labelledby="billingKeypadTitle">
-                    <h3 id="billingKeypadTitle">Number Pad</h3>
-                    <div id="billingNumberPad" class="billing-number-pad" role="group" aria-label="Billing number pad">
-                        <button type="button" data-digit="9" aria-label="9">9</button>
-                        <button type="button" data-digit="8" aria-label="8">8</button>
-                        <button type="button" data-digit="7" aria-label="7">7</button>
-                        <button type="button" data-digit="6" aria-label="6">6</button>
-                        <button type="button" data-digit="5" aria-label="5">5</button>
-                        <button type="button" data-digit="4" aria-label="4">4</button>
-                        <button type="button" data-digit="3" aria-label="3">3</button>
-                        <button type="button" data-digit="2" aria-label="2">2</button>
-                        <button type="button" data-digit="1" aria-label="1">1</button>
-                        <span aria-hidden="true"></span>
-                        <button type="button" data-digit="0" aria-label="0">0</button>
-                        <span aria-hidden="true"></span>
+                <section id="billingKeyboard" class="screen-keyboard" aria-labelledby="billingKeyboardTitle">
+                    <h3 id="billingKeyboardTitle">Keyboard</h3>
+                    <div class="screen-keyboard-layout">
+                        <div class="keyboard-letters" role="group" aria-label="Letter keys"></div>
+                        <div class="keyboard-numbers" role="group" aria-label="Number keys">
+                            <div class="keyboard-number-row">
+                                <button type="button" class="keyboard-number-key" data-key="9" aria-label="9">9</button>
+                                <button type="button" class="keyboard-number-key" data-key="8" aria-label="8">8</button>
+                                <button type="button" class="keyboard-number-key" data-key="7" aria-label="7">7</button>
+                            </div>
+                            <div class="keyboard-number-row">
+                                <button type="button" class="keyboard-number-key" data-key="6" aria-label="6">6</button>
+                                <button type="button" class="keyboard-number-key" data-key="5" aria-label="5">5</button>
+                                <button type="button" class="keyboard-number-key" data-key="4" aria-label="4">4</button>
+                            </div>
+                            <div class="keyboard-number-row">
+                                <button type="button" class="keyboard-number-key" data-key="3" aria-label="3">3</button>
+                                <button type="button" class="keyboard-number-key" data-key="2" aria-label="2">2</button>
+                                <button type="button" class="keyboard-number-key" data-key="1" aria-label="1">1</button>
+                            </div>
+                            <div class="keyboard-number-row">
+                                <button type="button" class="keyboard-number-key" data-key="0" aria-label="0">0</button>
+                                <button type="button" class="keyboard-number-key keyboard-enter-key" data-key="enter" aria-label="Enter">Enter</button>
+                                <span></span>
+                            </div>
+                        </div>
                     </div>
                 </section>
                 </div>
@@ -284,6 +295,7 @@
                 <div class="page-header">
                     <h2>↩️ Return Product</h2>
                 </div>
+                <div class="return-entry-layout">
                 <form id="returnForm" class="return-form">
                     <div class="form-group">
                         <label for="returnSalesman">Salesman:</label>
@@ -303,6 +315,35 @@
                         <button type="submit" class="btn btn-danger">↩️ Process Return</button>
                     </div>
                 </form>
+                <section id="returnKeyboard" class="screen-keyboard" aria-labelledby="returnKeyboardTitle">
+                    <h3 id="returnKeyboardTitle">Keyboard</h3>
+                    <div class="screen-keyboard-layout">
+                        <div class="keyboard-letters" role="group" aria-label="Letter keys"></div>
+                        <div class="keyboard-numbers" role="group" aria-label="Number keys">
+                            <div class="keyboard-number-row">
+                                <button type="button" class="keyboard-number-key" data-key="9" aria-label="9">9</button>
+                                <button type="button" class="keyboard-number-key" data-key="8" aria-label="8">8</button>
+                                <button type="button" class="keyboard-number-key" data-key="7" aria-label="7">7</button>
+                            </div>
+                            <div class="keyboard-number-row">
+                                <button type="button" class="keyboard-number-key" data-key="6" aria-label="6">6</button>
+                                <button type="button" class="keyboard-number-key" data-key="5" aria-label="5">5</button>
+                                <button type="button" class="keyboard-number-key" data-key="4" aria-label="4">4</button>
+                            </div>
+                            <div class="keyboard-number-row">
+                                <button type="button" class="keyboard-number-key" data-key="3" aria-label="3">3</button>
+                                <button type="button" class="keyboard-number-key" data-key="2" aria-label="2">2</button>
+                                <button type="button" class="keyboard-number-key" data-key="1" aria-label="1">1</button>
+                            </div>
+                            <div class="keyboard-number-row">
+                                <button type="button" class="keyboard-number-key" data-key="0" aria-label="0">0</button>
+                                <button type="button" class="keyboard-number-key keyboard-enter-key" data-key="enter" aria-label="Enter">Enter</button>
+                                <span></span>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+                </div>
                 <section class="report-content return-history" aria-labelledby="returnHistoryHeading">
                     <h3 id="returnHistoryHeading">Returns by Salesman</h3>
                     <div class="date-selector return-date-filter">

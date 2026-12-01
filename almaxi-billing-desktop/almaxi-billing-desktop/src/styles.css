@@ -114,6 +114,11 @@ body {
   margin: 0 auto;
 }
 
+#billing,
+#returns {
+  max-width: 1000px;
+}
+
 .page.active {
   display: block;
 }
@@ -143,22 +148,132 @@ body {
   box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
 }
 
-.billing-layout {
+.billing-layout,
+.return-entry-layout {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(220px, 280px);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 1.5rem;
-  align-items: start;
+  align-items: stretch;
 }
 
-.billing-keypad {
-  grid-column: 2;
-  grid-row: 1;
+.billing-layout > .billing-form,
+.billing-layout > .screen-keyboard {
+  height: 100%;
+}
+
+.screen-keyboard {
+  min-width: 0;
   width: 100%;
-  margin: 0;
   padding: 1.5rem;
   border-radius: 12px;
   background: white;
   box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
+}
+
+.screen-keyboard h3 {
+  margin-bottom: 0.75rem;
+  color: #4a5568;
+  text-align: center;
+}
+
+.screen-keyboard-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+}
+
+.keyboard-letters,
+.keyboard-numbers {
+  width: min(100%, 300px);
+  justify-self: center;
+}
+
+.keyboard-letters {
+  display: grid;
+  gap: 0.35rem;
+  min-width: 0;
+}
+
+.keyboard-numbers {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.keyboard-letter-row,
+.keyboard-number-row {
+  display: flex;
+  justify-content: center;
+  gap: 0.2rem;
+}
+
+.keyboard-number-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.keyboard-letter-row button,
+.keyboard-number-row button {
+  border: 1px solid #cbd5e0;
+  border-radius: 6px;
+  font: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background-color 0.15s, transform 0.1s;
+}
+
+.keyboard-letter-row button {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 2.3rem;
+  padding: 0.25rem 0.1rem;
+  background: #f7fafc;
+  color: #2d3748;
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.keyboard-letter-row button:hover {
+  background: #e2e8f0;
+}
+
+.keyboard-letter-row .keyboard-action-key {
+  background: #edf2f7;
+  font-size: 0.8rem;
+}
+
+.keyboard-letter-row .keyboard-wide-key {
+  flex-grow: 1.5;
+}
+
+.keyboard-letter-row .keyboard-space-key {
+  flex-grow: 3;
+}
+
+.keyboard-letter-row .keyboard-clear-key {
+  flex-grow: 1.3;
+}
+
+.keyboard-number-row button {
+  min-width: 0;
+  min-height: 4rem;
+  padding: 0.25rem;
+  background: #e2e8f0;
+  color: #1a202c;
+  font-size: 1.75rem;
+  font-weight: 700;
+}
+
+.keyboard-number-row button:hover {
+  background: #cbd5e0;
+}
+
+.screen-keyboard button:active {
+  transform: scale(0.97);
+}
+
+.screen-keyboard button:focus-visible {
+  outline: 3px solid #667eea;
+  outline-offset: 2px;
 }
 
 .form-group {
@@ -210,63 +325,17 @@ body {
   grid-column: 1 / -1;
 }
 
-.billing-keypad {
-  width: min(100%, 360px);
-  margin: 0;
-}
-
-.billing-keypad h3 {
-  margin-bottom: 0.75rem;
-  color: #4a5568;
-  text-align: center;
-}
-
-.billing-number-pad {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0.5rem;
-}
-
-.billing-number-pad button {
-  min-height: 4.5rem;
-  border: 1px solid #cbd5e0;
-  border-radius: 8px;
-  background: #f7fafc;
-  color: #1a202c;
-  font: inherit;
-  font-size: 2rem;
-  font-weight: 700;
-  cursor: pointer;
-  touch-action: manipulation;
-  transition: background-color 0.15s, transform 0.1s;
-}
-
-.billing-number-pad button:hover {
-  background: #e2e8f0;
-}
-
-.billing-number-pad button:active {
-  transform: scale(0.97);
-}
-
-.billing-number-pad button:focus-visible {
-  outline: 3px solid #667eea;
-  outline-offset: 2px;
-}
-
-.billing-number-pad button:nth-child(11) {
-  grid-column: 2;
-}
-
 @media (max-width: 720px) {
   .billing-layout {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .billing-keypad {
-    grid-column: 1;
-    grid-row: auto;
-    width: min(100%, 360px);
+  .return-entry-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .screen-keyboard {
+    width: min(100%, 520px);
     margin: 0 auto 1.5rem;
   }
 }
